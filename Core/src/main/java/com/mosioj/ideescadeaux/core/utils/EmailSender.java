@@ -13,10 +13,7 @@ import java.io.UnsupportedEncodingException;
 import java.nio.charset.StandardCharsets;
 import java.text.MessageFormat;
 import java.util.Properties;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
+import java.util.concurrent.*;
 
 public class EmailSender {
 
@@ -80,6 +77,18 @@ public class EmailSender {
         return sendEmail(to, "Mot de passe oublié - Nos idées de cadeaux", body);
     }
 
+    public static void shutdown() {
+        executor.shutdown();
+        try {
+            if (!executor.awaitTermination(300, TimeUnit.SECONDS)) {
+                executor.shutdownNow();
+            }
+        } catch (InterruptedException e) {
+            executor.shutdownNow();
+            Thread.currentThread().interrupt();
+        }
+    }
+
     static {
         try {
             InputStream input = EmailSender.class.getResourceAsStream("/mail.properties");
@@ -88,7 +97,6 @@ public class EmailSender {
             logger.trace("host: " + MY_PROPERTIES.getProperty("host"));
             logger.trace("from: " + MY_PROPERTIES.getProperty("from"));
         } catch (IOException e) {
-            e.printStackTrace();
             logger.error("Une erreur est survenue...", e);
         }
 
