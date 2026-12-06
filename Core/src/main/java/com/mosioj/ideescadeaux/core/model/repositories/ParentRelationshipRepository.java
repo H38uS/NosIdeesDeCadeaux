@@ -3,7 +3,6 @@ package com.mosioj.ideescadeaux.core.model.repositories;
 import com.mosioj.ideescadeaux.core.model.entities.User;
 import com.mosioj.ideescadeaux.core.model.repositories.columns.ParentRelationshipColumns;
 import com.mosioj.ideescadeaux.core.model.repositories.columns.UsersColumns;
-import com.mosioj.ideescadeaux.core.utils.db.HibernateUtil;
 import org.hibernate.query.NativeQuery;
 
 import java.sql.Date;

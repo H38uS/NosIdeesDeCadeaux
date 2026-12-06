@@ -1,7 +1,6 @@
 package com.mosioj.ideescadeaux.core.model.repositories;
 
 import com.mosioj.ideescadeaux.core.model.entities.Priority;
-import com.mosioj.ideescadeaux.core.utils.db.HibernateUtil;
 
 import java.util.List;
 import java.util.Optional;

@@ -1,7 +1,6 @@
 package com.mosioj.ideescadeaux.core.model.repositories;
 
 import com.mosioj.ideescadeaux.core.model.repositories.columns.MessagesAccueilColumns;
-import com.mosioj.ideescadeaux.core.utils.db.HibernateUtil;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 import org.hibernate.query.NativeQuery;
 

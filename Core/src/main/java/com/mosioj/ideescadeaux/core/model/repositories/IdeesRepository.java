@@ -6,7 +6,6 @@ import com.mosioj.ideescadeaux.core.model.entities.text.Idee;
 import com.mosioj.ideescadeaux.core.model.repositories.booking.GroupIdeaContentRepository;
 import com.mosioj.ideescadeaux.core.model.repositories.booking.GroupIdeaRepository;
 import com.mosioj.ideescadeaux.core.model.repositories.booking.SousReservationRepository;
-import com.mosioj.ideescadeaux.core.utils.db.HibernateUtil;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 import org.hibernate.Transaction;

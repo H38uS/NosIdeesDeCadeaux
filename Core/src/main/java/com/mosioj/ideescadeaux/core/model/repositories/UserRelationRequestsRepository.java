@@ -2,7 +2,6 @@ package com.mosioj.ideescadeaux.core.model.repositories;
 
 import com.mosioj.ideescadeaux.core.model.entities.RelationRequest;
 import com.mosioj.ideescadeaux.core.model.entities.User;
-import com.mosioj.ideescadeaux.core.utils.db.HibernateUtil;
 import org.hibernate.Transaction;
 
 import java.util.List;

@@ -120,7 +120,6 @@
                             <includes>
                                 <include>**/META-INF/context.xml</include>
                                 <include>WEB-INF/web.xml</include>
-                                <include>WEB-INF/persistence.xml</include>
                             </includes>
                         </resource>
                     </webResources>
