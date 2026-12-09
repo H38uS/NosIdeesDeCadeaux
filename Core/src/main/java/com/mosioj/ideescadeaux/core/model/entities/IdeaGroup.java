@@ -2,29 +2,22 @@ package com.mosioj.ideescadeaux.core.model.entities;
 
 import com.google.gson.annotations.Expose;
 
-import javax.persistence.*;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
-@Entity(name = "GROUP_IDEA")
 public class IdeaGroup {
 
-    /** The table's id. */
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Expose
-    private int id;
+    public int id;
 
-    @Column(name = "needed_price")
     @Expose
-    public double total;
+    private double total;
 
-    @OneToMany(mappedBy = "group", fetch = FetchType.EAGER)
     @Expose
     private Set<IdeaGroupContent> ideaGroupContents = new HashSet<>();
 
-    @Transient
     @Expose
     private String formattedTotal;
 
@@ -35,10 +28,6 @@ public class IdeaGroup {
     public IdeaGroup(int id, double total) {
         this.id = id;
         this.total = total;
-    }
-
-    @PostLoad
-    private void postLoad() {
         this.formattedTotal = String.format("%1$,.2f", total);
     }
 
@@ -74,5 +63,13 @@ public class IdeaGroup {
     @Override
     public String toString() {
         return String.valueOf(id);
+    }
+
+    public void setShares(List<IdeaGroupContent> shares) {
+        this.ideaGroupContents = new HashSet<>(shares);
+    }
+
+    public double getTotal() {
+        return total;
     }
 }

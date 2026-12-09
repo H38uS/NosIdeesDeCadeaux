@@ -4,42 +4,26 @@ import com.google.gson.annotations.Expose;
 import com.mosioj.ideescadeaux.core.utils.date.MyDateFormatViewer;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
-import org.hibernate.annotations.UpdateTimestamp;
 
-import javax.persistence.*;
 import java.time.LocalDateTime;
 
-@Entity
-@Table(name = "GROUP_IDEA_CONTENT",
-        uniqueConstraints = @UniqueConstraint(columnNames = {"group_id", "user_id"}))
 public class IdeaGroupContent {
 
-    /** The table's id. */
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private int id_content;
+    public int id_content;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "group_id")
     private IdeaGroup group;
 
-    @ManyToOne
-    @JoinColumn(name = "user_id")
     @Expose
     private User user;
 
-    @Column(name = "price")
-    public double amount;
+    private double amount;
 
-    @Column(name = "join_date")
-    @UpdateTimestamp
+    @Expose
     private LocalDateTime joinDate;
 
-    @Transient
     @Expose
     private String formattedAmount;
 
-    @Transient
     @Expose
     private String formattedDate;
 
@@ -49,13 +33,7 @@ public class IdeaGroupContent {
     public IdeaGroupContent(IdeaGroup group, User user, double amount) {
         this.group = group;
         this.user = user;
-        this.amount = amount;
-    }
-
-    @PostLoad
-    private void postLoad() {
-        this.formattedAmount = String.format("%1$,.2f", amount);
-        this.formattedDate = MyDateFormatViewer.formatMine(joinDate);
+        setAmount(amount);
     }
 
     /**
@@ -81,12 +59,23 @@ public class IdeaGroupContent {
         IdeaGroupContent that = (IdeaGroupContent) o;
 
         return new EqualsBuilder().append(group, that.group)
-                                  .append(user, that.user)
-                                  .isEquals();
+                .append(user, that.user)
+                .isEquals();
     }
 
     @Override
     public int hashCode() {
         return new HashCodeBuilder(17, 37).append(group).append(user).toHashCode();
     }
+
+    public void setAmount(double newAmount) {
+        amount = newAmount;
+        this.formattedAmount = String.format("%1$,.2f", amount);
+    }
+
+    public void setJoinDate(LocalDateTime joinDate) {
+        this.joinDate = joinDate;
+        this.formattedDate = MyDateFormatViewer.formatMine(joinDate);
+    }
+
 }

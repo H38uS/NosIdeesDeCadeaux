@@ -36,7 +36,7 @@ public class DecoratedIdeaGroup {
                                          .orElse(null);
         this.isInGroup = userIdeaGroupContent != null;
         this.currentTotal = group.getShares().stream().map(IdeaGroupContent::getAmount).reduce(Double::sum).orElse(.0);
-        final double left = group.total - currentTotal;
+        final double left = group.getTotal() - currentTotal;
         remaining = String.format("%1$,.2f", left);
     }
 }
