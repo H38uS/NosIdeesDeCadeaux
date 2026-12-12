@@ -3,59 +3,68 @@ package com.mosioj.ideescadeaux.core.model.repositories.booking;
 import com.mosioj.ideescadeaux.core.model.entities.User;
 import com.mosioj.ideescadeaux.core.model.entities.text.Idee;
 import com.mosioj.ideescadeaux.core.model.entities.text.SousReservation;
-import org.hibernate.Transaction;
+import com.mosioj.ideescadeaux.core.utils.db.JdbcUtil;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
 public class SousReservationRepository {
 
+    private static final NamedParameterJdbcTemplate jdbc = JdbcUtil.getJdbc();
+
     private SousReservationRepository() {
-        // Forbidden
     }
 
-    /**
-     * Supprime la sous réservation éventuelle de cette idée.
-     *
-     * @param idee L'idée.
-     */
     public static void remove(Idee idee) {
-        HibernateUtil.doSomeWork(s -> {
-            Transaction t = s.beginTransaction();
-            s.createQuery("delete from SOUS_RESERVATION where idea = :idea")
-             .setParameter("idea", idee)
-             .executeUpdate();
-            t.commit();
-        });
+        jdbc.update("DELETE FROM SOUS_RESERVATION WHERE idee_id = :id", Map.of("id", idee.getId()));
     }
 
-    /**
-     * Supprime la sous réservation éventuelle.
-     *
-     * @param id The subbooking id.
-     */
     public static void remove(Integer id) {
-        HibernateUtil.doSomeWork(s -> {
-            Transaction t = s.beginTransaction();
-            s.createQuery("delete from SOUS_RESERVATION where id = :id")
-             .setParameter("id", id)
-             .executeUpdate();
-            t.commit();
-        });
+        jdbc.update("DELETE FROM SOUS_RESERVATION WHERE id = :id", Map.of("id", id));
     }
 
     public static void sousReserver(Idee idea, User user, String comment) {
-        SousReservation booking = SousReservation.getIt(user, idea, comment);
-        HibernateUtil.saveit(booking);
+        LocalDateTime now = LocalDateTime.now();
+        jdbc.update("""
+                        INSERT INTO SOUS_RESERVATION (idee_id, user_id, text, date_reservation)
+                        VALUES (:idee, :user, :text, :date)
+                        """,
+                new MapSqlParameterSource()
+                        .addValue("idee", idea.getId())
+                        .addValue("user", user.id)
+                        .addValue("text", comment)
+                        .addValue("date", now));
     }
 
-    public static List<SousReservation> getSousReservation(Idee idea) {
-        final String query = """
-                  from SOUS_RESERVATION s
-                  left join fetch s.user
-                 where s.idea = :idea
-                """;
-        return HibernateUtil.doQueryFetch(s -> s.createQuery(query, SousReservation.class)
-                                                .setParameter("idea", idea)
-                                                .list());
+    /**
+     * JOIN USERS — colonnes : idee_id, user_id, date_reservation, text
+     */
+    public static List<SousReservation> getSousReservations(Idee idea) {
+        return jdbc.query("""
+                        SELECT s.id, s.text, s.date_reservation,
+                               u.id AS u_id, u.email AS u_email, u.name AS u_name, u.avatar AS u_avatar
+                          FROM SOUS_RESERVATION s
+                          INNER JOIN USERS u ON u.id = s.user_id
+                         WHERE s.idee_id = :idee
+                         ORDER BY s.date_reservation
+                        """,
+                Map.of("idee", idea.getId()),
+                (rs, i) -> {
+
+                    User u = new User();
+                    u.id = rs.getInt("u_id");
+                    u.email = rs.getString("u_email");
+                    u.name = rs.getString("u_name");
+                    u.avatar = rs.getString("u_avatar");
+                    u.postLoad();
+
+                    SousReservation s = new SousReservation(idea, u, rs.getObject("date_reservation", LocalDateTime.class));
+                    s.id = rs.getInt("id");
+                    s.setText(rs.getString("text"));
+                    return s;
+                });
     }
 }
