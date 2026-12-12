@@ -2,81 +2,81 @@ package com.mosioj.ideescadeaux.core.model.repositories;
 
 import com.mosioj.ideescadeaux.core.model.entities.User;
 import com.mosioj.ideescadeaux.core.model.entities.UserParameter;
-import com.mosioj.ideescadeaux.core.model.entities.notifications.NType;
-import org.hibernate.Transaction;
+import com.mosioj.ideescadeaux.core.utils.db.JdbcUtil;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
-import java.util.*;
-import java.util.stream.Collectors;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
+/**
+ * Table USER_PARAMETERS
+ * Colonnes : id, user_id, parameter_name, parameter_value
+ */
 public class UserParametersRepository {
 
-    private UserParametersRepository() {
-        // Forbidden
+    private static final NamedParameterJdbcTemplate jdbc = JdbcUtil.getJdbc();
+
+    private UserParametersRepository() {}
+
+    private static UserParameter map(java.sql.ResultSet rs, User user) throws java.sql.SQLException {
+        UserParameter p = new UserParameter();
+        p.id = rs.getInt("id");
+        p.user = user;
+        p.parameterName = rs.getString("parameter_name");
+        p.parameterValue = rs.getString("parameter_value");
+        return p;
     }
 
-    public static void deleteAllUserParameters(int userId) {
-        HibernateUtil.doSomeWork(s -> {
-            Transaction t = s.beginTransaction();
-            s.createQuery("delete from USER_PARAMETERS where user_id = :user_id")
-             .setParameter("user_id", userId)
-             .executeUpdate();
-            t.commit();
-        });
+    public static List<UserParameter> getParameters(User user) {
+        return jdbc.query("""
+                SELECT id, parameter_name, parameter_value
+                  FROM USER_PARAMETERS
+                 WHERE user_id = :uid
+                """, Map.of("uid", user.id), (rs, i) -> map(rs, user));
     }
 
-    /**
-     * Updates or insert a new parameter for this user.
-     *
-     * @param user       The user.
-     * @param paramName  The parameter name.
-     * @param paramValue The new value to insert/update.
-     */
+    public static Optional<UserParameter> getParameter(User user, String parameterName) {
+        return jdbc.query("""
+                SELECT id, parameter_name, parameter_value
+                  FROM USER_PARAMETERS
+                 WHERE user_id = :uid AND parameter_name = :name
+                """, Map.of("uid", user.id, "name", parameterName),
+                (rs, i) -> map(rs, user)).stream().findFirst();
+    }
+
+    public static void insert(User user, String parameterName, String parameterValue) {
+        jdbc.update("""
+                INSERT INTO USER_PARAMETERS (user_id, parameter_name, parameter_value)
+                VALUES (:uid, :name, :val)
+                """,
+                new MapSqlParameterSource()
+                        .addValue("uid", user.id)
+                        .addValue("name", parameterName)
+                        .addValue("val", parameterValue));
+    }
+
+    public static void update(UserParameter parameter) {
+        jdbc.update("""
+                UPDATE USER_PARAMETERS
+                   SET parameter_value = :val
+                 WHERE id = :id
+                """, Map.of("val", parameter.parameterValue, "id", parameter.id));
+    }
+
     public static void insertUpdateParameter(User user, String paramName, String paramValue) {
-        Optional<UserParameter> parameter = getParameter(user.id, paramName);
-        parameter.ifPresent(p -> {
+        Optional<UserParameter> parameter = getParameter(user, paramName);
+        if (parameter.isPresent()) {
+            UserParameter p = parameter.get();
             p.parameterValue = paramValue;
-            HibernateUtil.update(p);
-        });
-        if (parameter.isEmpty()) {
-            HibernateUtil.saveit(new UserParameter(user, paramName, paramValue));
+            update(p);
+        } else {
+            insert(user, paramName, paramValue);
         }
     }
 
-    public static Optional<UserParameter> getParameter(int userId, String paramName) {
-        final String query = "from USER_PARAMETERS where parameter_name = :name and user_id = :user_id";
-        return HibernateUtil.doQueryOptional(s -> s.createQuery(query, UserParameter.class)
-                                                   .setParameter("name", paramName)
-                                                   .setParameter("user_id", userId)
-                                                   .uniqueResultOptional());
-    }
-
-    /**
-     * @param user The user.
-     * @return The notification parameters for this user.
-     */
-    public static List<UserParameter> getUserNotificationParameters(final User user) {
-
-        // Existing parameters set by the user
-        List<UserParameter> definedParameters = HibernateUtil.doQueryFetch(
-                s -> s.createQuery("from USER_PARAMETERS where user_id = :user_id", UserParameter.class)
-                      .setParameter("user_id", user.id)
-                      .list());
-
-        // Remove any unknown parameter
-        definedParameters.removeAll(definedParameters.stream().filter(p -> !NType.exists(p.parameterName)).toList());
-
-        // Adding any missing ones
-        Set<NType> allTypes = new HashSet<>(Arrays.asList(NType.values()));
-        allTypes.removeAll(definedParameters.stream()
-                                            .map(UserParameter::getParameterName)
-                                            .filter(NType::exists)
-                                            .map(NType::valueOf)
-                                            .collect(Collectors.toSet()));
-        definedParameters.addAll(allTypes.stream().map(n -> new UserParameter(user, n.name(), "EMAIL_SITE")).toList());
-
-        // Sort by name
-        definedParameters.sort(Comparator.comparing(a -> a.parameterName));
-
-        return definedParameters;
+    public static void deleteAllUserParameters(int userId) {
+        jdbc.update("DELETE FROM USER_PARAMETERS WHERE user_id = :id", Map.of("id", userId));
     }
 }
