@@ -62,7 +62,7 @@ public final class PasswordChangeRequest extends SecurityPolicy implements UserS
             return false;
         }
 
-        if (!UserChangePwdRequestRepository.isAValidCombinaison(user.id, tokenId)) {
+        if (!UserChangePwdRequestRepository.isAValidCombinaison(user, tokenId)) {
             lastReason = "Aucune demande trouvée pour cet utilisateur.";
             return false;
         }

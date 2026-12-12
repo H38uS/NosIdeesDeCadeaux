@@ -78,7 +78,7 @@ public class ReinitialisationMotDePasse extends IdeesCadeauxGetAndPostServlet<Al
         int userId = userIdOpt.get().getId();
         int token = new Random().nextInt();
         UserChangePwdRequestRepository.deleteAssociation(userId);
-        UserChangePwdRequestRepository.createNewRequest(userId, token);
+        UserChangePwdRequestRepository.insertRequest(userId, token);
 
         try {
             logger.info("Envoie du mail en cours...");
