@@ -36,7 +36,7 @@ public class BookingInformation {
 
 
     /**
-     * Class contructor.
+     * Class constructor.
      *
      * @param type         The booking type.
      * @param bookingOwner The booking owner. Not null if and only if only a single person has booked the entire idea.
@@ -64,7 +64,7 @@ public class BookingInformation {
             return ideaGroupContents.stream().map(IdeaGroupContent::getUser).collect(Collectors.toList());
         }
         if (type == BookingType.PARTIAL) {
-            return SousReservationRepository.getSousReservation(idea)
+            return SousReservationRepository.getSousReservations(idea)
                                             .stream()
                                             .map(SousReservation::getUser)
                                             .collect(Collectors.toList());

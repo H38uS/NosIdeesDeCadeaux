@@ -90,7 +90,7 @@ public class DecoratedWebAppIdea {
 
         // Classe lors d'une sous-réservation par au moins une personne
         if (bookingInfo.getBookingType() == BookingInformation.BookingType.PARTIAL) {
-            return SousReservationRepository.getSousReservation(idee)
+            return SousReservationRepository.getSousReservations(idee)
                                             .stream()
                                             .map(SousReservation::getUser)
                                             .filter(connectedUser::equals)
