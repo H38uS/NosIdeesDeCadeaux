@@ -59,7 +59,7 @@ public class ServiceDeleteIdea extends ServicePost<IdeaModification> {
         notifications.forEach(NotificationsRepository::remove);
 
         // Deleting previous questions about whether it is up to date...
-        IsUpToDateQuestionsRepository.deleteAssociations(idea);
+        IsUpToDateQuestionsRepository.removeAll(idea);
 
         // Suppression de l'idée
         IdeesRepository.remove(idea);

@@ -34,7 +34,7 @@ public class TestDemandeRejoindreReseauWebApp extends AbstractTestServletWebApp 
     public void testPostSuccess() throws SQLException {
 
         final User otherNotFriend = UsersRepository.getUser(23).orElseThrow(SQLException::new);
-        UserRelationRequestsRepository.cancelRequest(firefox, otherNotFriend);
+        UserRelationRequestsRepository.cancel(firefox, otherNotFriend);
 
         Notification suggestionAndAsk = NEW_RELATION_SUGGESTION.with(otherNotFriend).sendItTo(firefox);
         Notification suggestionAndAsked = NEW_RELATION_SUGGESTION.with(firefox).sendItTo(otherNotFriend);
