@@ -2,56 +2,83 @@ package com.mosioj.ideescadeaux.core.model.repositories;
 
 import com.mosioj.ideescadeaux.core.model.entities.RelationRequest;
 import com.mosioj.ideescadeaux.core.model.entities.User;
-import org.hibernate.Transaction;
+import com.mosioj.ideescadeaux.core.utils.db.JdbcUtil;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 
+/**
+ * Table USER_RELATION_REQUESTS
+ * Colonnes : id, sent_by_user, sent_to_user, request_date
+ */
 public class UserRelationRequestsRepository {
 
-    private UserRelationRequestsRepository() {
-        // Forbidden
+    private static final NamedParameterJdbcTemplate jdbc = JdbcUtil.getJdbc();
+
+    private UserRelationRequestsRepository() {}
+
+    public static boolean associationExists(User sentBy, User sentTo) {
+        Long c = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM USER_RELATION_REQUESTS
+                 WHERE sent_by_user = :by AND sent_to_user = :to
+                """, Map.of("by", sentBy.id, "to", sentTo.id), Long.class);
+        return c != null && c > 0;
     }
 
-    /**
-     * @param sent_by Sent by this user.
-     * @param sent_to Sent to this user.
-     * @return True if and only if sent_by has sent a request to sent_to.
-     */
-    public static boolean associationExists(User sent_by, User sent_to) {
-        final String query = "select 1 from USER_RELATION_REQUESTS where sent_by = ?1 and sent_to = ?2";
-        return HibernateUtil.doesReturnRows(query, sent_by, sent_to);
-    }
-
-    /**
-     * @param userId The user id.
-     * @return The list of request of frienship this user has received.
-     */
     public static List<RelationRequest> getRequests(int userId) {
-        final String query = "select urr " +
-                             "  from USER_RELATION_REQUESTS urr " +
-                             "  left join fetch urr.sent_by " +
-                             "  left join fetch urr.sent_to " +
-                             " where sent_to_user = :id";
-        return HibernateUtil.doQueryFetch(s -> s.createQuery(query, RelationRequest.class)
-                                                .setParameter("id", userId)
-                                                .list());
-    }
+        return jdbc.query("""
+                SELECT r.id, r.request_date,
+                       by_u.id AS by_id, by_u.email AS by_email, by_u.name AS by_name, by_u.avatar AS by_avatar,
+                       to_u.id AS to_id, to_u.email AS to_email, to_u.name AS to_name, to_u.avatar AS to_avatar
+                  FROM USER_RELATION_REQUESTS r
+                  INNER JOIN USERS by_u ON by_u.id = r.sent_by_user
+                  INNER JOIN USERS to_u ON to_u.id = r.sent_to_user
+                 WHERE r.sent_to_user = :id
+                 ORDER BY r.request_date DESC
+                """, Map.of("id", userId), (rs, i) -> {
+            User by = new User();
+            by.id = rs.getInt("by_id");
+            by.email = rs.getString("by_email");
+            by.name = rs.getString("by_name");
+            by.avatar = rs.getString("by_avatar");
+            by.postLoad();
 
-    /**
-     * Cancel a friendship request :(
-     *
-     * @param userThatSendTheRequest    The user who sent the request.
-     * @param userThatReceiveTheRequest The user who received it.
-     */
-    public static void cancelRequest(User userThatSendTheRequest, User userThatReceiveTheRequest) {
-        HibernateUtil.doSomeWork(s -> {
-            Transaction t = s.beginTransaction();
-            s.createQuery("delete from USER_RELATION_REQUESTS where sent_by = :by and sent_to = :to")
-             .setParameter("by", userThatSendTheRequest)
-             .setParameter("to", userThatReceiveTheRequest)
-             .executeUpdate();
-            t.commit();
+            User to = new User();
+            to.id = rs.getInt("to_id");
+            to.email = rs.getString("to_email");
+            to.name = rs.getString("to_name");
+            to.avatar = rs.getString("to_avatar");
+            to.postLoad();
+
+            RelationRequest req = new RelationRequest(by, to);
+            req.id = rs.getInt("id");
+            req.request_date = rs.getObject("request_date", LocalDateTime.class);
+            return req;
         });
     }
 
+    public static void insertRequest(User sentBy, User sentTo) {
+        jdbc.update("""
+                INSERT INTO USER_RELATION_REQUESTS (sent_by_user, sent_to_user, request_date)
+                VALUES (:by, :to, :date)
+                """,
+                new MapSqlParameterSource()
+                        .addValue("by", sentBy.id)
+                        .addValue("to", sentTo.id)
+                        .addValue("date", LocalDateTime.now()));
+    }
+
+    public static void deleteAssociation(User sentBy, User sentTo) {
+        jdbc.update("""
+                DELETE FROM USER_RELATION_REQUESTS
+                 WHERE sent_by_user = :by AND sent_to_user = :to
+                """, Map.of("by", sentBy.id, "to", sentTo.id));
+    }
+
+    public static void cancel(User sentBy, User sentTo) {
+        deleteAssociation(sentBy, sentTo);
+    }
 }
