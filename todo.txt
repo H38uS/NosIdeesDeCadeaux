@@ -2,7 +2,6 @@
 // FIXME : ne pas échapper l'email et le pseudo dans le stockage (juste enlever < / >, ou l'échapper dans l'écriture)
 // attention y'a au moins Théo et Solène en PROD
 
-// FIXME : passer en mode hibernate avec les entités, trop chiant là !!
 // FIXME : faire une table dédiée pour les booking information
 
 // FIXME : pouvoir se noter des personnes pour lesquelles on veut faire une résa => on reçoit alors une notif lorsque la personne modifie/ajoute une idée!
@@ -30,5 +29,4 @@
 // TODO : pouvoir se noter des idées en privé, puis les décaler en public
 // TODO : Si on change d'abonnement, elastic search ? Faut 2-4Go de RAM
 // TODO : pouvoir modifier le niveau de log depuis l'administration
-// TODO : quand tout est fini: voir pour javax persistence/hibernate et ce que ça peut apporter ?
 // TODO pouvoir déréserver toutes ses idées
