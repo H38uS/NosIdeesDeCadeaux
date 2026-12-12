@@ -24,7 +24,7 @@ public class ServiceSousReserver extends ServiceGetAndPost<IdeaInteraction> {
     @Override
     public void serviceGet(HttpServletRequest request, HttpServletResponse response) {
         Idee idea = policy.getIdea();
-        buildResponse(response, ServiceResponse.ok(SousReservationRepository.getSousReservation(idea), thisOne));
+        buildResponse(response, ServiceResponse.ok(SousReservationRepository.getSousReservations(idea), thisOne));
     }
 
     // FIXME : Pouvoir suggérer de sous réserver cette idée
