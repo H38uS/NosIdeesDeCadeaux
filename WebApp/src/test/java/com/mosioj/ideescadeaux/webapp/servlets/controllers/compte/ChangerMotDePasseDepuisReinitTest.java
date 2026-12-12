@@ -4,7 +4,6 @@ import com.mosioj.ideescadeaux.core.model.repositories.UserChangePwdRequestRepos
 import com.mosioj.ideescadeaux.webapp.servlets.AbstractTestServletWebApp;
 import org.junit.Test;
 
-import java.sql.SQLException;
 import java.util.Random;
 
 import static org.junit.Assert.assertFalse;
@@ -17,15 +16,15 @@ public class ChangerMotDePasseDepuisReinitTest extends AbstractTestServletWebApp
     }
 
     @Test
-    public void userCanUpdateTheirPwdWithAToken() throws SQLException {
+    public void userCanUpdateTheirPwdWithAToken() {
 
         // Delete previous request
         UserChangePwdRequestRepository.deleteAssociation(friendOfFirefox.id);
 
         // Create the request
         int token = new Random().nextInt();
-        UserChangePwdRequestRepository.createNewRequest(friendOfFirefox.id, token);
-        assertTrue(UserChangePwdRequestRepository.isAValidCombinaison(friendOfFirefox.id, token));
+        UserChangePwdRequestRepository.insertRequest(friendOfFirefox.id, token);
+        assertTrue(UserChangePwdRequestRepository.isAValidCombinaison(friendOfFirefox, token));
 
         // Do the request
         bindPostRequestParam("userIdParam", friendOfFirefox.id);
@@ -35,6 +34,6 @@ public class ChangerMotDePasseDepuisReinitTest extends AbstractTestServletWebApp
         doTestPost();
 
         // Verify
-        assertFalse(UserChangePwdRequestRepository.isAValidCombinaison(friendOfFirefox.id, token));
+        assertFalse(UserChangePwdRequestRepository.isAValidCombinaison(friendOfFirefox, token));
     }
 }
