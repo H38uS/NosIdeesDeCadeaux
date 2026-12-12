@@ -1,6 +1,5 @@
 package com.mosioj.ideescadeaux.webapp.servlets.service;
 
-import com.mosioj.ideescadeaux.core.model.entities.RelationRequest;
 import com.mosioj.ideescadeaux.core.model.entities.User;
 import com.mosioj.ideescadeaux.core.model.entities.notifications.NType;
 import com.mosioj.ideescadeaux.core.model.repositories.NotificationsRepository;
@@ -63,7 +62,7 @@ public class ServiceDemandeRejoindreReseau extends ServicePost<PeutDemanderARejo
                                .terminates();
 
         // On ajoute l'association
-        HibernateUtil.saveit(new RelationRequest(thisOne, userToSendInvitation));
+        UserRelationRequestsRepository.insertRequest(thisOne, userToSendInvitation);
         NEW_FRIENSHIP_REQUEST.with(thisOne).sendItTo(userToSendInvitation);
 
         buildResponse(response, ServiceResponse.ok(StringUtils.EMPTY, thisOne));

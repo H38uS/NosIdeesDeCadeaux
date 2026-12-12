@@ -46,11 +46,11 @@ public class ServiceEstAJour extends ServicePost<IdeaInteractionBookingUpToDate>
 
         logger.debug(MessageFormat.format("Demande de validité sur l''idée {0} de {1}.", idea.getId(), thisOne.id));
 
-        if (IsUpToDateQuestionsRepository.associationExists(idea, thisOne)) {
+        if (IsUpToDateQuestionsRepository.exists(thisOne, idea)) {
             return false;
         }
 
-        IsUpToDateQuestionsRepository.addAssociation(idea, thisOne);
+        IsUpToDateQuestionsRepository.add(thisOne, idea);
         final Notification isUpToDate = NType.IS_IDEA_UP_TO_DATE.with(thisOne, idea).setOwner(idea.getOwner());
         if (findNotificationsMatching(isUpToDate).isEmpty()) {
             // seulement si la notification n'existe pas encore

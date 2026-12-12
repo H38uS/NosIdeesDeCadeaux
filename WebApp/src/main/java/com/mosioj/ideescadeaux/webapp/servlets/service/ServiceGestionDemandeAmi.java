@@ -55,13 +55,13 @@ public class ServiceGestionDemandeAmi extends ServiceGetAndPost<AllAccessToPostA
         accepted.forEach(u -> {
             logger.info("Approbation de la demande par {} de l'utilisateur {}.", thisOne, u);
             UserRelationsRepository.addAssociation(u, thisOne);
-            UserRelationRequestsRepository.cancelRequest(u, thisOne);
+            UserRelationRequestsRepository.cancel(u, thisOne);
             NType.ACCEPTED_FRIENDSHIP.with(thisOne).sendItTo(u);
             clearNotifications(u);
         });
         getCollect(selectedRejectedList, "ref_choix_").forEach(u -> {
             logger.info("Refus de la demande par {} de l'utilisateur {}.", thisOne.id, u);
-            UserRelationRequestsRepository.cancelRequest(u, thisOne);
+            UserRelationRequestsRepository.cancel(u, thisOne);
             NType.REJECTED_FRIENDSHIP.with(thisOne).sendItTo(u);
             clearNotifications(u);
         });
