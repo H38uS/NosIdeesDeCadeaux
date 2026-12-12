@@ -3,89 +3,96 @@ package com.mosioj.ideescadeaux.core.model.repositories;
 import com.mosioj.ideescadeaux.core.model.entities.User;
 import com.mosioj.ideescadeaux.core.model.entities.text.Idee;
 import com.mosioj.ideescadeaux.core.model.entities.text.Question;
-import org.hibernate.Transaction;
+import com.mosioj.ideescadeaux.core.utils.db.JdbcUtil;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
 
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 
 public class QuestionsRepository {
 
+    private static final NamedParameterJdbcTemplate jdbc = JdbcUtil.getJdbc();
+
     private QuestionsRepository() {
-        // Forbidden
     }
 
-    /**
-     * @param user The user.
-     * @param idea The idea.
-     * @param text The comment text.
-     * @return The saved question.
-     */
     public static Question addQuestion(User user, Idee idea, String text) {
-        final Question question = Question.getIt(user, idea, text);
-        HibernateUtil.saveit(question);
-        return question;
+        LocalDateTime now = LocalDateTime.now();
+        GeneratedKeyHolder kh = new GeneratedKeyHolder();
+        jdbc.update("""
+                        INSERT INTO QUESTIONS (text, written_by, idea_id, written_on)
+                        VALUES (:text, :uid, :iid, :on)
+                        """,
+                new MapSqlParameterSource()
+                        .addValue("text", text)
+                        .addValue("uid", user.id)
+                        .addValue("iid", idea.getId())
+                        .addValue("on", now),
+                kh, new String[]{"id"});
+        Question q = new Question(Objects.requireNonNull(kh.getKey()).intValue(), user, idea, now);
+        q.setText(text);
+        return q;
     }
 
-    /**
-     * @param idea The idea id.
-     * @return All users that have posted on this idea.
-     */
-    public static List<User> getUserListOnQuestion(Idee idea) {
-        final String query = """
-                 select distinct q.writtenBy
-                   from QUESTIONS q
-                  where q.idea = :idea
-                """;
-        return HibernateUtil.doQueryFetch(s -> s.createQuery(query, User.class).setParameter("idea", idea).list());
-    }
-
-    /**
-     * @param idea The idea id.
-     * @return The list of comment on this idea.
-     */
     public static List<Question> getQuestionsOn(Idee idea) {
-        final String query = """
-                  from QUESTIONS q
-                  left join fetch q.writtenBy
-                 where q.idea = :idea
-                 order by q.updatedAt desc, q.creationDate desc
-                """;
-        return HibernateUtil.doQueryFetch(s -> s.createQuery(query, Question.class)
-                                                .setParameter("idea", idea)
-                                                .list());
+        return jdbc.query("""
+                        SELECT q.id, q.text, q.written_on, q.updatedAt,
+                               u.id AS u_id, u.email AS u_email, u.name AS u_name, u.avatar AS u_avatar
+                          FROM QUESTIONS q
+                          INNER JOIN USERS u ON u.id = q.written_by
+                         WHERE q.idea_id = :iid
+                         ORDER BY q.written_on
+                        """,
+                Map.of("iid", idea.getId()),
+                (rs, i) -> {
+                    User u = new User();
+                    u.id = rs.getInt("u_id");
+                    u.email = rs.getString("u_email");
+                    u.name = rs.getString("u_name");
+                    u.avatar = rs.getString("u_avatar");
+                    u.postLoad();
+                    Question q = new Question(rs.getInt("id"), u, idea, rs.getObject("written_on", LocalDateTime.class));
+                    q.setText(rs.getString("text"));
+                    q.updatedAt = rs.getObject("updatedAt", LocalDateTime.class);
+                    return q;
+                });
     }
 
-    /**
-     * @param questionId The comment id.
-     * @return The question corresponding to this id.
-     */
-    public static Optional<Question> getQuestion(int questionId) {
-        return HibernateUtil.doQueryOptional(s -> s.createQuery("from QUESTIONS where id = :id", Question.class)
-                                                   .setParameter("id", questionId)
-                                                   .uniqueResultOptional());
-    }
-
-    /**
-     * @param question The question to remove.
-     */
-    public static void delete(Question question) {
-        HibernateUtil.doSomeWork(s -> {
-            Transaction t = s.beginTransaction();
-            s.createQuery("delete from QUESTIONS where id = :id ")
-             .setParameter("id", question.getId())
-             .executeUpdate();
-            t.commit();
+    public static Optional<Question> getQuestion(int id) {
+        List<Question> list = jdbc.query("""
+                SELECT q.id, q.text, q.written_on, q.updatedAt, q.idea_id,
+                       u.id AS u_id, u.email AS u_email, u.name AS u_name, u.avatar AS u_avatar
+                  FROM QUESTIONS q
+                  INNER JOIN USERS u ON u.id = q.written_by
+                 WHERE q.id = :id
+                """, Map.of("id", id), (rs, i) -> {
+            User u = new User();
+            u.id = rs.getInt("u_id");
+            u.email = rs.getString("u_email");
+            u.name = rs.getString("u_name");
+            u.avatar = rs.getString("u_avatar");
+            u.postLoad();
+            int ideaId = rs.getInt("idea_id");
+            Idee idea = IdeesRepository.getIdea(ideaId).or(() -> IdeesRepository.getDeletedIdea(ideaId)).orElse(null);
+            Question q = new Question(rs.getInt("id"), u, idea, rs.getObject("written_on", LocalDateTime.class));
+            q.setText(rs.getString("text"));
+            q.updatedAt = rs.getObject("updatedAt", LocalDateTime.class);
+            return q;
         });
+        return list.stream().findFirst();
+    }
+
+    public static void delete(Question q) {
+        jdbc.update("DELETE FROM QUESTIONS WHERE id = :id", Map.of("id", q.id));
     }
 
     public static void deleteAll(User user) {
-        HibernateUtil.doSomeWork(s -> {
-            Transaction t = s.beginTransaction();
-            s.createQuery("delete from QUESTIONS where writtenBy = :user ")
-             .setParameter("user", user)
-             .executeUpdate();
-            t.commit();
-        });
+        jdbc.update("DELETE FROM QUESTIONS WHERE written_by = :id", Map.of("id", user.id));
     }
 
 }
