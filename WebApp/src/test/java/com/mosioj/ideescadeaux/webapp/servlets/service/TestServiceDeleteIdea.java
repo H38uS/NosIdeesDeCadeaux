@@ -93,8 +93,8 @@ public class TestServiceDeleteIdea extends AbstractTestServletWebApp {
         assertEquals(1, ds.selectCountStar("select count(*) from IDEES where id = ?", idea.getId()));
 
         Notification isUpToDate = NType.IS_IDEA_UP_TO_DATE.with(friendOfFirefox, idea).sendItTo(firefox);
-        IsUpToDateQuestionsRepository.addAssociation(idea, friendOfFirefox);
-        assertTrue(IsUpToDateQuestionsRepository.associationExists(idea, friendOfFirefox));
+        IsUpToDateQuestionsRepository.add(friendOfFirefox, idea);
+        assertTrue(IsUpToDateQuestionsRepository.exists(friendOfFirefox, idea));
         Notification confirmedUpToDate = NType.CONFIRMED_UP_TO_DATE.with(firefox, idea).sendItTo(friendOfFirefox);
         IdeaGroup group = GroupIdeaRepository.createAGroup(100, 50, firefox);
         Notification groupSuggestion = NType.GROUP_IDEA_SUGGESTION.with(firefox, idea, group).sendItTo(friendOfFirefox);
@@ -123,7 +123,7 @@ public class TestServiceDeleteIdea extends AbstractTestServletWebApp {
         assertNotifDoesNotExists(newComment);
         assertNotifDoesNotExists(newQuestion);
         assertNotifDoesNotExists(recurentUnbook);
-        assertFalse(IsUpToDateQuestionsRepository.associationExists(idea, friendOfFirefox));
+        assertFalse(IsUpToDateQuestionsRepository.exists(friendOfFirefox, idea));
 
         GroupIdeaRepository.deleteGroup(group);
     }

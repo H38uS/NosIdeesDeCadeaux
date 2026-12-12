@@ -95,7 +95,7 @@ public class ServiceRestoreIdeaTest extends AbstractTestServletWebApp {
         // The partial booking does exist as well as the idea
         assertTrue(resp.isOK());
         assertEquals(Optional.of(friendOfFirefox),
-                SousReservationRepository.getSousReservation(idee)
+                SousReservationRepository.getSousReservations(idee)
                         .stream()
                         .map(SousReservation::getUser)
                         .findAny());
@@ -204,7 +204,7 @@ public class ServiceRestoreIdeaTest extends AbstractTestServletWebApp {
         // The idea exist while the partial booking doesn't
         assertTrue(resp.isOK());
         assertEquals(Optional.of(idee), IdeesRepository.getIdea(idee.getId()));
-        assertEquals(Collections.EMPTY_LIST, SousReservationRepository.getSousReservation(idee));
+        assertEquals(Collections.EMPTY_LIST, SousReservationRepository.getSousReservations(idee));
     }
 
     @Test

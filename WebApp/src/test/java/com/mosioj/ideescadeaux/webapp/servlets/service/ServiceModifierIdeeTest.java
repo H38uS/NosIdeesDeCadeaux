@@ -102,8 +102,8 @@ public class ServiceModifierIdeeTest extends AbstractTestServletWebApp {
         assertNotEquals(newText, idee.getText());
 
         Notification notifId = IS_IDEA_UP_TO_DATE.with(friendOfFirefox, idee).sendItTo(firefox);
-        IsUpToDateQuestionsRepository.addAssociation(idee, friendOfFirefox);
-        assertTrue(IsUpToDateQuestionsRepository.associationExists(idee, friendOfFirefox));
+        IsUpToDateQuestionsRepository.add(friendOfFirefox, idee);
+        assertTrue(IsUpToDateQuestionsRepository.exists(friendOfFirefox, idee));
         Notification addByFriend = IDEA_ADDED_BY_FRIEND.with(moiAutre, idee).sendItTo(firefox);
         assertNotifDoesExists(notifId);
         assertNotifDoesExists(addByFriend);
@@ -121,7 +121,7 @@ public class ServiceModifierIdeeTest extends AbstractTestServletWebApp {
         assertEquals(newText, idee.getText());
         assertNotifDoesNotExists(notifId);
         assertNotifDoesNotExists(addByFriend);
-        assertFalse(IsUpToDateQuestionsRepository.associationExists(idee, friendOfFirefox));
+        assertFalse(IsUpToDateQuestionsRepository.exists(friendOfFirefox, idee));
     }
 
     @Test

@@ -38,7 +38,7 @@ public class ServiceSousReserverTest extends AbstractTestServletWebApp {
 
         // Then
         assertTrue(resp.isOK());
-        List<SousReservation> resa = SousReservationRepository.getSousReservation(idee);
+        List<SousReservation> resa = SousReservationRepository.getSousReservations(idee);
         assertEquals(2, resa.size());
     }
 
@@ -58,7 +58,7 @@ public class ServiceSousReserverTest extends AbstractTestServletWebApp {
 
         // Then
         assertTrue(resp.isOK());
-        List<SousReservation> resa = SousReservationRepository.getSousReservation(idee);
+        List<SousReservation> resa = SousReservationRepository.getSousReservations(idee);
         assertEquals(2, resa.size());
     }
 

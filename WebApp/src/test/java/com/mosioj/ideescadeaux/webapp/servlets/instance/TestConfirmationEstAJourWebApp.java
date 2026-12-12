@@ -29,14 +29,14 @@ public class TestConfirmationEstAJourWebApp extends AbstractTestServletWebApp {
         // Getting an idea of Firefox
         Idee idee = IdeesRepository.getIdeasOf(firefox).stream().findFirst().orElseThrow(SQLException::new);
         // Dropping former associations
-        IsUpToDateQuestionsRepository.deleteAssociations(idee);
+        IsUpToDateQuestionsRepository.removeAll(idee);
 
         // His friend is asking if up to date
         final Notification isUpToDate = NType.IS_IDEA_UP_TO_DATE.with(friendOfFirefox, idee);
         Notification notification = isUpToDate.sendItTo(firefox);
         assertNotifDoesExists(notification);
-        IsUpToDateQuestionsRepository.addAssociation(idee, friendOfFirefox);
-        assertTrue(IsUpToDateQuestionsRepository.associationExists(idee, friendOfFirefox));
+        IsUpToDateQuestionsRepository.add(friendOfFirefox, idee);
+        assertTrue(IsUpToDateQuestionsRepository.exists(friendOfFirefox, idee));
 
         // Getting it from the DB to check the parameters insertion
         assertEquals(Optional.of(friendOfFirefox), notification.getUserParameter());
@@ -45,7 +45,7 @@ public class TestConfirmationEstAJourWebApp extends AbstractTestServletWebApp {
         doTestGet();
 
         assertNotifDoesNotExists(notification);
-        assertFalse(IsUpToDateQuestionsRepository.associationExists(idee, friendOfFirefox));
+        assertFalse(IsUpToDateQuestionsRepository.exists(friendOfFirefox, idee));
     }
 
     @Test
