@@ -1,53 +1,38 @@
 package com.mosioj.ideescadeaux.core.model.repositories;
 
-import com.mosioj.ideescadeaux.core.model.entities.IsUpToDate;
 import com.mosioj.ideescadeaux.core.model.entities.User;
 import com.mosioj.ideescadeaux.core.model.entities.text.Idee;
-import org.hibernate.Transaction;
+import com.mosioj.ideescadeaux.core.utils.db.JdbcUtil;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+
+import java.util.Map;
 
 public class IsUpToDateQuestionsRepository {
 
-    private IsUpToDateQuestionsRepository() {
-        // Forbidden
+    private static final NamedParameterJdbcTemplate jdbc = JdbcUtil.getJdbc();
+
+    private IsUpToDateQuestionsRepository() {}
+
+    public static void add(User user, Idee idea) {
+        jdbc.update("""
+                INSERT INTO IS_UP_TO_DATE (idee_id, user_id) VALUES (:idee, :user)
+                """, Map.of("idee", idea.getId(), "user", user.id));
     }
 
-    /**
-     * @param idea The idea.
-     */
-    public static void deleteAssociations(Idee idea) {
-        HibernateUtil.doSomeWork(s -> {
-            Transaction t = s.beginTransaction();
-            s.createQuery("delete from IS_UP_TO_DATE where idea = :idea ")
-             .setParameter("idea", idea)
-             .executeUpdate();
-            t.commit();
-        });
+    public static void remove(User user, Idee idea) {
+        jdbc.update("""
+                DELETE FROM IS_UP_TO_DATE WHERE idee_id = :idee AND user_id = :user
+                """, Map.of("idee", idea.getId(), "user", user.id));
     }
 
-    /**
-     * userId is asking if this ideaId is up to date.
-     *
-     * @param idea The idea id.
-     * @param user The user id.
-     */
-    public static void addAssociation(Idee idea, User user) {
-        IsUpToDate request = IsUpToDate.getIt(user, idea);
-        HibernateUtil.saveit(request);
+    public static void removeAll(Idee idea) {
+        jdbc.update("DELETE FROM IS_UP_TO_DATE WHERE idee_id = :idee", Map.of("idee", idea.getId()));
     }
 
-    /**
-     * @param idea The idea.
-     * @param user The user.
-     * @return True if this user has already asked if this idea is up to date.
-     */
-    public static boolean associationExists(Idee idea, User user) {
-        final String query = """
-                select 1
-                  from IS_UP_TO_DATE
-                 where idea = ?1
-                   and askedBy = ?2
-                """;
-        return HibernateUtil.doesReturnRows(query, idea, user);
+    public static boolean exists(User user, Idee idea) {
+        Long c = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM IS_UP_TO_DATE WHERE idee_id = :idee AND user_id = :user
+                """, Map.of("idee", idea.getId(), "user", user.id), Long.class);
+        return c != null && c > 0;
     }
-
 }
