@@ -1,103 +1,61 @@
 package com.mosioj.ideescadeaux.core.model.repositories;
 
 import com.mosioj.ideescadeaux.core.model.repositories.columns.MessagesAccueilColumns;
-import org.apache.commons.lang3.tuple.ImmutablePair;
-import org.hibernate.query.NativeQuery;
+import com.mosioj.ideescadeaux.core.utils.db.JdbcUtil;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
-import java.text.MessageFormat;
 import java.util.*;
 import java.util.stream.Collectors;
 
-import static java.util.stream.Collectors.groupingBy;
-
-public class MessagesAccueilRepository extends AbstractRepository {
+public class MessagesAccueilRepository {
 
     private static final String TABLE_NAME = "MESSAGES_ACCUEIL";
+    private static final NamedParameterJdbcTemplate jdbc = JdbcUtil.getJdbc();
 
-    private static MessagesAccueilRepository instance;
     private static Map<String, List<String>> messages;
 
-    private MessagesAccueilRepository() {
-        // Forbidden
+    private MessagesAccueilRepository() {}
+
+    private Map<String, List<String>> getThem() {
+        String sql = "SELECT " + MessagesAccueilColumns.TYPE + ", " + MessagesAccueilColumns.TEXT
+                + " FROM " + TABLE_NAME;
+        List<Map<String, Object>> rows = jdbc.getJdbcTemplate().queryForList(sql);
+        return rows.stream().collect(Collectors.groupingBy(
+                r -> String.valueOf(r.get(MessagesAccueilColumns.TYPE.name())),
+                Collectors.mapping(r -> String.valueOf(r.get(MessagesAccueilColumns.TEXT.name())), Collectors.toList())
+        ));
     }
 
-    /**
-     * @return For each type found, the possible list of messages.
-     */
-    public Map<String, List<String>> getThem() {
-
-        String query = MessageFormat.format("select {0}, {1} from {2}",
-                                            MessagesAccueilColumns.TYPE,
-                                            MessagesAccueilColumns.TEXT,
-                                            TABLE_NAME);
-
-        List<Object[]> res = HibernateUtil.doQueryFetch(s -> ((NativeQuery<Object[]>) s.createSQLQuery(query)).list());
-        return res.stream()
-                  .map(r -> new ImmutablePair<>((String) r[0], (String) r[1]))
-                  .collect(groupingBy(p -> p.left)).entrySet()
-                  .stream()
-                  .collect(Collectors.toMap(Map.Entry::getKey,
-                                            e -> e.getValue().stream().map(ImmutablePair::getRight).toList()));
-    }
-
-    /**
-     * @return All messages
-     */
     public static Map<String, List<String>> getMessages() {
         if (messages == null) {
-            if (instance == null) {
-                instance = new MessagesAccueilRepository();
-            }
-            messages = instance.getThem();
+            messages = new MessagesAccueilRepository().getThem();
         }
         return messages;
     }
 
-    /**
-     * @param type The type.
-     * @return The messages.
-     */
     public static Optional<List<String>> getMessagesOf(String type) {
         return Optional.ofNullable(getMessages().get(type));
     }
 
-    /**
-     * @return A possible message for Christmas approaching !
-     */
     public static String getOneChristmasMessage() {
-        List<String> possibilities = getMessagesOf(MessageTypes.NOEL.name()).orElse(new ArrayList<>());
-        if (possibilities.isEmpty()) {
-            return "Noël arrive bientôt...";
-        }
-        int index = new Random().nextInt(possibilities.size());
-        return possibilities.get(index);
+        List<String> possibilities = getMessagesOf(MessageTypes.NOEL.name()).orElseGet(ArrayList::new);
+        if (possibilities.isEmpty()) return "Noël arrive bientôt...";
+        return possibilities.get(new Random().nextInt(possibilities.size()));
     }
 
-    /**
-     * @return A possible message for birthdays approaching.
-     */
     public static String getOneBirthdayMessage() {
-        List<String> possibilities = getMessagesOf(MessageTypes.BIRTHDAY.name()).orElse(new ArrayList<>());
-        if (possibilities.isEmpty()) {
-            return "Des anniversaires arrivent bientôt...";
-        }
-        int index = new Random().nextInt(possibilities.size());
-        return possibilities.get(index);
+        List<String> possibilities = getMessagesOf(MessageTypes.BIRTHDAY.name()).orElseGet(ArrayList::new);
+        if (possibilities.isEmpty()) return "Des anniversaires arrivent bientôt...";
+        return possibilities.get(new Random().nextInt(possibilities.size()));
     }
 
-    /**
-     * @return A possible message when nothing is approaching.
-     */
     public static String getOneNothingMessage() {
-        List<String> possibilities = getMessagesOf(MessageTypes.NOTHING.name()).orElse(new ArrayList<>());
+        List<String> possibilities = getMessagesOf(MessageTypes.NOTHING.name()).orElseGet(ArrayList::new);
         if (possibilities.isEmpty()) {
             return "Aucun anniversaire dans peu de temps... C'est le bon moment pour récupérer des repas !";
         }
-        int index = new Random().nextInt(possibilities.size());
-        return possibilities.get(index);
+        return possibilities.get(new Random().nextInt(possibilities.size()));
     }
 
-    private enum MessageTypes {
-        NOEL, BIRTHDAY, NOTHING
-    }
+    private enum MessageTypes { NOEL, BIRTHDAY, NOTHING }
 }
