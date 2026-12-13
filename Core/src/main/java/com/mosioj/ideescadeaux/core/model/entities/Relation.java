@@ -2,36 +2,15 @@ package com.mosioj.ideescadeaux.core.model.entities;
 
 
 import com.google.gson.annotations.Expose;
-import org.hibernate.annotations.CreationTimestamp;
 
-import javax.persistence.*;
-import java.time.LocalDateTime;
-
-@Entity(name = "USER_RELATIONS")
 public class Relation {
 
     /** The relation's id. */
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Expose
     public int id;
 
-    @ManyToOne
-    @JoinColumn(name = "first_user")
-    private User first;
-
-    @ManyToOne
-    @JoinColumn(name = "second_user")
-    private User second;
-
-    /** Formatted instant of the creation of the relation. */
-    @Column(updatable = false, name = "relation_date")
-    @CreationTimestamp
-    private LocalDateTime creationDate;
-
-    public Relation() {
-        // Hibernate use
-    }
+    private final User first;
+    private final User second;
 
     /**
      * @param first  One user of this relation.
@@ -65,9 +44,8 @@ public class Relation {
             return true;
         if (obj == null)
             return false;
-        if (!(obj instanceof Relation))
+        if (!(obj instanceof Relation other))
             return false;
-        Relation other = (Relation) obj;
         if (second == null) {
             return other.second == null;
         } else return second.equals(other.second);
