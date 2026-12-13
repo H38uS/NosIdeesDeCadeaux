@@ -17,7 +17,8 @@ public class GroupIdeaContentRepository {
 
     private static final NamedParameterJdbcTemplate jdbc = JdbcUtil.getJdbc();
 
-    private GroupIdeaContentRepository() {}
+    private GroupIdeaContentRepository() {
+    }
 
     /**
      * Jointure USER — pas de sous-requête.
@@ -25,13 +26,10 @@ public class GroupIdeaContentRepository {
      */
     private static RowMapper<IdeaGroupContent> mapper(IdeaGroup group) {
         return (rs, i) -> {
-            User user = new User();
-            user.id = rs.getInt("u_id");
-            user.email = rs.getString("u_email");
-            user.name = rs.getString("u_name");
-            user.avatar = rs.getString("u_avatar");
-            user.postLoad();
-
+            User user = new User(rs.getInt("u_id"),
+                    rs.getString("u_name"),
+                    rs.getString("u_email"),
+                    rs.getString("u_avatar"));
             IdeaGroupContent c = new IdeaGroupContent(group, user, rs.getDouble("price"));
             c.id_content = rs.getInt("id_content");
             c.setJoinDate(rs.getObject("join_date", LocalDateTime.class));
@@ -63,9 +61,9 @@ public class GroupIdeaContentRepository {
     public static void addNewAmount(IdeaGroup group, User user, double amount) {
         LocalDateTime now = LocalDateTime.now();
         jdbc.update("""
-                INSERT INTO GROUP_IDEA_CONTENT (group_id, user_id, price, join_date)
-                VALUES (:gid, :uid, :price, :joinDate)
-                """,
+                        INSERT INTO GROUP_IDEA_CONTENT (group_id, user_id, price, join_date)
+                        VALUES (:gid, :uid, :price, :joinDate)
+                        """,
                 new MapSqlParameterSource()
                         .addValue("gid", group.id)
                         .addValue("uid", user.id)
@@ -78,10 +76,10 @@ public class GroupIdeaContentRepository {
 
     public static void updateAmount(IdeaGroup group, User user, double newAmount) {
         jdbc.update("""
-                UPDATE GROUP_IDEA_CONTENT
-                   SET price = :price, join_date = :joinDate
-                 WHERE group_id = :gid AND user_id = :uid
-                """,
+                        UPDATE GROUP_IDEA_CONTENT
+                           SET price = :price, join_date = :joinDate
+                         WHERE group_id = :gid AND user_id = :uid
+                        """,
                 new MapSqlParameterSource()
                         .addValue("price", newAmount)
                         .addValue("joinDate", LocalDateTime.now())

@@ -18,7 +18,8 @@ public class UserRelationRequestsRepository {
 
     private static final NamedParameterJdbcTemplate jdbc = JdbcUtil.getJdbc();
 
-    private UserRelationRequestsRepository() {}
+    private UserRelationRequestsRepository() {
+    }
 
     public static boolean associationExists(User sentBy, User sentTo) {
         Long c = jdbc.queryForObject("""
@@ -39,20 +40,14 @@ public class UserRelationRequestsRepository {
                  WHERE r.sent_to_user = :id
                  ORDER BY r.request_date DESC
                 """, Map.of("id", userId), (rs, i) -> {
-            User by = new User();
-            by.id = rs.getInt("by_id");
-            by.email = rs.getString("by_email");
-            by.name = rs.getString("by_name");
-            by.avatar = rs.getString("by_avatar");
-            by.postLoad();
-
-            User to = new User();
-            to.id = rs.getInt("to_id");
-            to.email = rs.getString("to_email");
-            to.name = rs.getString("to_name");
-            to.avatar = rs.getString("to_avatar");
-            to.postLoad();
-
+            User by = new User(rs.getInt("by_id"),
+                    rs.getString("by_name"),
+                    rs.getString("by_email"),
+                    rs.getString("by_avatar"));
+            User to = new User(rs.getInt("to_id"),
+                    rs.getString("to_name"),
+                    rs.getString("to_email"),
+                    rs.getString("to_avatar"));
             RelationRequest req = new RelationRequest(by, to);
             req.id = rs.getInt("id");
             req.request_date = rs.getObject("request_date", LocalDateTime.class);
@@ -62,9 +57,9 @@ public class UserRelationRequestsRepository {
 
     public static void insertRequest(User sentBy, User sentTo) {
         jdbc.update("""
-                INSERT INTO USER_RELATION_REQUESTS (sent_by_user, sent_to_user, request_date)
-                VALUES (:by, :to, :date)
-                """,
+                        INSERT INTO USER_RELATION_REQUESTS (sent_by_user, sent_to_user, request_date)
+                        VALUES (:by, :to, :date)
+                        """,
                 new MapSqlParameterSource()
                         .addValue("by", sentBy.id)
                         .addValue("to", sentTo.id)

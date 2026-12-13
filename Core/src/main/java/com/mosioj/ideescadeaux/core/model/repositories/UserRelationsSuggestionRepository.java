@@ -51,20 +51,14 @@ public class UserRelationsSuggestionRepository {
                   INNER JOIN USERS sug ON sug.id = s.user_id
                  WHERE s.suggested_to = :to
                 """, Map.of("to", user.id), (rs, i) -> {
-            User by = new User();
-            by.id = rs.getInt("by_id");
-            by.email = rs.getString("by_email");
-            by.name = rs.getString("by_name");
-            by.avatar = rs.getString("by_avatar");
-            by.postLoad();
-
-            User suggestion = new User();
-            suggestion.id = rs.getInt("sug_id");
-            suggestion.email = rs.getString("sug_email");
-            suggestion.name = rs.getString("sug_name");
-            suggestion.avatar = rs.getString("sug_avatar");
-            suggestion.postLoad();
-
+            User by = new User(rs.getInt("by_id"),
+                    rs.getString("by_name"),
+                    rs.getString("by_email"),
+                    rs.getString("by_avatar"));
+            User suggestion = new User(rs.getInt("sug_id"),
+                    rs.getString("sug_name"),
+                    rs.getString("sug_email"),
+                    rs.getString("sug_avatar"));
             RelationSuggestion rsug = new RelationSuggestion(by, user, suggestion);
             rsug.id = rs.getInt("id");
             return rsug;

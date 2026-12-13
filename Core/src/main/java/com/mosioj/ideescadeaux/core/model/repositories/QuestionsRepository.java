@@ -50,12 +50,10 @@ public class QuestionsRepository {
                         """,
                 Map.of("iid", idea.getId()),
                 (rs, i) -> {
-                    User u = new User();
-                    u.id = rs.getInt("u_id");
-                    u.email = rs.getString("u_email");
-                    u.name = rs.getString("u_name");
-                    u.avatar = rs.getString("u_avatar");
-                    u.postLoad();
+                    User u = new User(rs.getInt("u_id"),
+                            rs.getString("u_name"),
+                            rs.getString("u_email"),
+                            rs.getString("u_avatar"));
                     Question q = new Question(rs.getInt("id"), u, idea, rs.getObject("written_on", LocalDateTime.class));
                     q.setText(rs.getString("text"));
                     q.updatedAt = rs.getObject("updatedAt", LocalDateTime.class);
@@ -71,12 +69,10 @@ public class QuestionsRepository {
                   INNER JOIN USERS u ON u.id = q.written_by
                  WHERE q.id = :id
                 """, Map.of("id", id), (rs, i) -> {
-            User u = new User();
-            u.id = rs.getInt("u_id");
-            u.email = rs.getString("u_email");
-            u.name = rs.getString("u_name");
-            u.avatar = rs.getString("u_avatar");
-            u.postLoad();
+            User u = new User(rs.getInt("u_id"),
+                    rs.getString("u_name"),
+                    rs.getString("u_email"),
+                    rs.getString("u_avatar"));
             int ideaId = rs.getInt("idea_id");
             Idee idea = IdeesRepository.getIdea(ideaId).or(() -> IdeesRepository.getDeletedIdea(ideaId)).orElse(null);
             Question q = new Question(rs.getInt("id"), u, idea, rs.getObject("written_on", LocalDateTime.class));

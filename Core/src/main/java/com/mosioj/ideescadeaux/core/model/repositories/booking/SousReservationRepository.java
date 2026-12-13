@@ -53,14 +53,10 @@ public class SousReservationRepository {
                         """,
                 Map.of("idee", idea.getId()),
                 (rs, i) -> {
-
-                    User u = new User();
-                    u.id = rs.getInt("u_id");
-                    u.email = rs.getString("u_email");
-                    u.name = rs.getString("u_name");
-                    u.avatar = rs.getString("u_avatar");
-                    u.postLoad();
-
+                    User u = new User(rs.getInt("u_id"),
+                            rs.getString("u_name"),
+                            rs.getString("u_email"),
+                            rs.getString("u_avatar"));
                     SousReservation s = new SousReservation(idea, u, rs.getObject("date_reservation", LocalDateTime.class));
                     s.id = rs.getInt("id");
                     s.setText(rs.getString("text"));

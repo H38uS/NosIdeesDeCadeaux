@@ -21,17 +21,15 @@ public class UserRelationsRepository {
     private UserRelationsRepository() {}
 
     private static User mapUser(ResultSet rs) throws java.sql.SQLException {
-        User u = new User();
-        u.id = rs.getInt("u_" + "id");
-        u.email = rs.getString("u_" + "email");
-        u.name = rs.getString("u_" + "name");
-        u.avatar = rs.getString("u_" + "avatar");
+        User u = new User(rs.getInt("u_id"),
+                rs.getString("u_name"),
+                rs.getString("u_email"),
+                rs.getObject("u_" + "birthday", java.time.LocalDate.class),
+                rs.getString("u_avatar"));
         u.setPassword(rs.getString("u_" + "password"));
-        u.setBirthday(rs.getObject("u_" + "birthday", java.time.LocalDate.class));
         u.setLastLogin(rs.getObject("u_" + "last_login", LocalDateTime.class));
         u.setCreationDate(rs.getObject("u_" + "creation_date", LocalDateTime.class));
         u.setUpdatedAt(rs.getObject("u_" + "updatedAt", LocalDateTime.class));
-        u.postLoad();
         return u;
     }
 
