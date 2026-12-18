@@ -87,4 +87,8 @@ public class CommentsRepository {
         jdbc.update("DELETE FROM COMMENTS WHERE written_by = :id", Map.of("id", user.getId()));
     }
 
+    public static void deleteAll(Idee idea) {
+        jdbc.update("DELETE FROM COMMENTS WHERE idea_id = :id", Map.of("id", idea.getId()));
+    }
+
 }

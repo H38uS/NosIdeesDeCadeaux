@@ -39,9 +39,9 @@ public class DecoratedWebAppIdea {
         final boolean isOwnerByConnectedUser = connectedUser.equals(idee.getOwner());
 
         this.idee = idee;
-        hasComment = !isOwnerByConnectedUser && idee.getComments().size() > 0;
-        hasQuestion = idee.getQuestions().size() > 0;
-        hasAskedIfUpToDate = idee.getUpToDateRequest().size() > 0;
+        hasComment = !isOwnerByConnectedUser && !idee.getComments().isEmpty();
+        hasQuestion = !idee.getQuestions().isEmpty();
+        hasAskedIfUpToDate = !idee.getUpToDateRequest().isEmpty();
 
         // calcul de la display class
         displayClass = computeDisplayClass(connectedUser);

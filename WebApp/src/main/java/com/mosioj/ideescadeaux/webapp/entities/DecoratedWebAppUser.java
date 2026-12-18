@@ -6,7 +6,6 @@ import com.mosioj.ideescadeaux.core.model.entities.text.Idee;
 import com.mosioj.ideescadeaux.core.model.repositories.UserRelationRequestsRepository;
 import com.mosioj.ideescadeaux.webapp.repositories.IdeasWithInfoRepository;
 
-import javax.persistence.Transient;
 import java.util.Objects;
 
 import static com.mosioj.ideescadeaux.core.model.repositories.UserRelationsRepository.associationExists;
@@ -29,7 +28,6 @@ public class DecoratedWebAppUser {
     @Expose
     public final boolean hasSentARequest;
 
-    @Transient
     private final boolean hasBookedOneOfItsIdeas;
     // utilisé dans l'index en jsp - impossible de supprimer le getter pour l'instant - FIXME drop it
 

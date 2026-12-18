@@ -39,10 +39,10 @@ public class Idee extends EntityWithText {
 
     private String status;
 
-    private Set<Question> questions;
-    private Set<Comment> comments;
-    private Set<IsUpToDate> upToDateRequest;
-    private Set<SousReservation> partialBooking;
+    public Set<Question> questions;
+    public Set<Comment> comments;
+    public Set<IsUpToDate> upToDateRequest;
+    public Set<SousReservation> partialBooking;
 
     public Idee(User bookedBy, IdeaGroup group, String isSubBooked, LocalDateTime bookedOn) {
         // FIXME : référencer directement la sous réservation -- le mettre dans la nouvelle table booking info
@@ -67,7 +67,7 @@ public class Idee extends EntityWithText {
     private String modificationDate;
 
     @Expose
-    private BookingInformation bookingInformation;
+    public BookingInformation bookingInformation;
 
     @Expose
     public boolean hasBeenDeleted;
