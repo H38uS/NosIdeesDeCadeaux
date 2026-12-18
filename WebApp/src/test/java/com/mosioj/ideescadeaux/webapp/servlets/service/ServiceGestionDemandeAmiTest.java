@@ -1,8 +1,8 @@
 package com.mosioj.ideescadeaux.webapp.servlets.service;
 
-import com.mosioj.ideescadeaux.core.model.entities.RelationRequest;
 import com.mosioj.ideescadeaux.core.model.entities.notifications.NType;
 import com.mosioj.ideescadeaux.core.model.entities.notifications.Notification;
+import com.mosioj.ideescadeaux.core.model.repositories.UserRelationRequestsRepository;
 import com.mosioj.ideescadeaux.core.model.repositories.UserRelationsRepository;
 import com.mosioj.ideescadeaux.webapp.servlets.AbstractTestServletWebApp;
 import com.mosioj.ideescadeaux.webapp.servlets.controllers.relations.AfficherReseau;
@@ -55,7 +55,7 @@ public class ServiceGestionDemandeAmiTest extends AbstractTestServletWebApp {
         assertNotifDoesExists(otherWaynewFriendshipRequest);
 
         // Ajout de la demande d'ami
-        HibernateUtil.saveit(new RelationRequest(moiAutre, firefox));
+        UserRelationRequestsRepository.insertRequest(moiAutre, firefox);
 
         final String accepted = "acc_choix_" + _MOI_AUTRE_;
         bindPostRequestParam(AfficherReseau.USER_ID_PARAM, _MOI_AUTRE_ + "");
