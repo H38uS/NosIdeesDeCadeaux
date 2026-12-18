@@ -61,14 +61,15 @@ public final class JdbcUtil {
         return null;
     }
 
-    public static <T> void doInTransaction(Function<NamedParameterJdbcTemplate, T> work) {
+    public static <T> T doInTransaction(Function<NamedParameterJdbcTemplate, T> work) {
         DataSource ds = JDBC.getJdbcTemplate().getDataSource();
         assert ds != null;
         Connection con = DataSourceUtils.getConnection(ds);
         try {
             con.setAutoCommit(false);
-            work.apply(JDBC);
+            T result = work.apply(JDBC);
             con.commit();
+            return result;
         } catch (Exception e) {
             try { con.rollback(); } catch (SQLException ignored) {}
             throw new RuntimeException(e);
