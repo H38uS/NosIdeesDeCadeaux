@@ -82,7 +82,6 @@ public final class JdbcUtil {
         doInTransaction(jdbc -> { work.run(); return null; });
     }
 
-    /** Équivalent de HibernateUtil.sanitizeSQLLike */
     public static String sanitizeSQLLike(String parameter) {
         String s = parameter
                 .replace("!", "!!")

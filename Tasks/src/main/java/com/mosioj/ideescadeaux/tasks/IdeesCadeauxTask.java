@@ -19,7 +19,6 @@ public class IdeesCadeauxTask {
             logger.error("Something wrong happened", e);
         } finally {
             EmailSender.shutdown();
-            HibernateUtil.EMF.close();
         }
     }
 
