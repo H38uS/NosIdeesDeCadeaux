@@ -491,7 +491,7 @@ public class IdeesRepository {
 
     public static boolean canBook(Idee idea, User user) {
         boolean notBooked = idea.getBookingInformation()
-                .map(bi -> !bi.isBooked())
+                .map(bi -> !bi.isBooked() || bi.isSubBooked())
                 .orElse(true);
         return UserRelationsRepository.associationExists(idea.owner, user) && notBooked;
     }

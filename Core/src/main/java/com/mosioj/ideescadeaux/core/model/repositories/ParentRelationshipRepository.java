@@ -39,6 +39,13 @@ public class ParentRelationshipRepository {
                 """, Map.of("id", userId));
     }
 
+    public static void deleteParents(User child) {
+        jdbc.update("""
+                DELETE FROM PARENT_RELATIONSHIP
+                 WHERE child_id = :id
+                """, Map.of("id", child));
+    }
+
     public static List<User> getChildren(User parent) {
         return jdbc.query("""
                 SELECT u.id, u.email, u.name, u.avatar, u.password, u.birthday, u.last_login, u.creation_date, u.updatedAt

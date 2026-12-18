@@ -79,6 +79,10 @@ public class BookingInformation {
         return type != BookingType.NONE;
     }
 
+    public boolean isSubBooked() {
+        return type == BookingType.PARTIAL;
+    }
+
     /**
      * @return The booking type.
      */

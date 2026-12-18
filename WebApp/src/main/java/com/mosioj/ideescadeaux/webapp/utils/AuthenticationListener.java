@@ -13,7 +13,6 @@ import org.springframework.security.authentication.event.AuthenticationSuccessEv
 import org.springframework.security.authentication.event.InteractiveAuthenticationSuccessEvent;
 import org.springframework.security.web.authentication.session.SessionFixationProtectionEvent;
 
-import java.sql.SQLException;
 import java.text.MessageFormat;
 
 public class AuthenticationListener implements ApplicationListener<ApplicationEvent> {
@@ -27,7 +26,7 @@ public class AuthenticationListener implements ApplicationListener<ApplicationEv
         logger.trace("Event => " + clazz);
 
         if (!AbstractAuthenticationEvent.class.isAssignableFrom(clazz) &&
-            !AbstractAuthorizationEvent.class.isAssignableFrom(clazz)) {
+                !AbstractAuthorizationEvent.class.isAssignableFrom(clazz)) {
             // Only interesting into authorization / authentication
             return;
         }
@@ -35,8 +34,8 @@ public class AuthenticationListener implements ApplicationListener<ApplicationEv
         // Request for a protected page when not logged in
         // Or about public
         if (appEvent instanceof PublicInvocationEvent ||
-            appEvent instanceof SessionFixationProtectionEvent ||
-            appEvent instanceof InteractiveAuthenticationSuccessEvent) {
+                appEvent instanceof SessionFixationProtectionEvent ||
+                appEvent instanceof InteractiveAuthenticationSuccessEvent) {
             // Nothing special then
             return;
         }
@@ -45,12 +44,9 @@ public class AuthenticationListener implements ApplicationListener<ApplicationEv
         if (appEvent instanceof AuthenticationSuccessEvent event) {
             String email = event.getAuthentication().getName();
             logger.info(MessageFormat.format("{0} vient de se connecter. Détails: {1}",
-                                             email,
-                                             event.getAuthentication().getDetails()));
-            try {
-                UsersRepository.touch(email);
-            } catch (SQLException ignored) {
-            }
+                    email,
+                    event.getAuthentication().getDetails()));
+            UsersRepository.touch(email);
             return;
         }
 
@@ -58,8 +54,8 @@ public class AuthenticationListener implements ApplicationListener<ApplicationEv
         if (AuthorizationFailureEvent.class.isAssignableFrom(clazz)) {
             AuthorizationFailureEvent event = (AuthorizationFailureEvent) appEvent;
             logger.warn(MessageFormat.format("Tentative de connexion de {0} (depuis {1}) avec les mauvais login/mdp.",
-                                             event.getAuthentication().getName(),
-                                             event.getSource()));
+                    event.getAuthentication().getName(),
+                    event.getSource()));
             logger.warn(MessageFormat.format("Détails : {0}", event.getAuthentication().getDetails()));
             logger.warn("Exception: ", event.getAccessDeniedException());
             return;
