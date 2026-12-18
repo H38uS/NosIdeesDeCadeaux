@@ -129,7 +129,7 @@ public class ServiceModifierIdeeTest extends AbstractTestServletWebApp {
 
         // Given the users birthday is in 4 days...
         firefox.setBirthday(LocalDate.now().plusDays(4));
-        HibernateUtil.update(firefox);
+        UsersRepository.update(firefox);
 
         // ... and the friend has no notifications yet, and notification activated
         NotificationsRepository.terminator().whereOwner(friendOfFirefox).terminates();
@@ -176,8 +176,8 @@ public class ServiceModifierIdeeTest extends AbstractTestServletWebApp {
     public void testModifyingOurIdeaChangesTheModificationDate() throws SQLException, IOException, InterruptedException {
         // Given
         Idee idee = IdeesRepository.saveTheIdea(new Idee.IdeaBuilder().withOwner(firefox).withText("something"));
-        assertNotNull(idee.lastModified);
-        LocalDateTime previous = idee.lastModified;
+        assertNotNull(idee.getLastModified());
+        LocalDateTime previous = idee.getLastModified();
         Thread.sleep(1000);
 
         // When
@@ -189,7 +189,7 @@ public class ServiceModifierIdeeTest extends AbstractTestServletWebApp {
         assertTrue(resp.isOK());
         idee = IdeesRepository.getIdea(idee.getId()).orElseThrow(SQLException::new);
         IdeesRepository.trueRemove(idee);
-        assertTrue(previous + " is not before " + idee.lastModified, previous.isBefore(idee.lastModified));
+        assertTrue(previous + " is not before " + idee.getLastModified(), previous.isBefore(idee.getLastModified()));
     }
 
     @Test
