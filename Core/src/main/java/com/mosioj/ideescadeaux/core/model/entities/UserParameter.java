@@ -14,10 +14,6 @@ public class UserParameter {
 
     public String parameterValue;
 
-    public UserParameter() {
-        // Hibernate one
-    }
-
     public UserParameter(User user, String parameterName, String parameterValue) {
         this.user = user;
         this.parameterName = parameterName;

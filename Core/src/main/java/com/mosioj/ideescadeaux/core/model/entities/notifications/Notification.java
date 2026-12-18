@@ -43,10 +43,6 @@ public class Notification {
     /** When it was read, or null */
     public LocalDateTime readOn;
 
-    public Notification() {
-        // For Hibernate
-    }
-
     /**
      * Default constructor for insertion.
      */

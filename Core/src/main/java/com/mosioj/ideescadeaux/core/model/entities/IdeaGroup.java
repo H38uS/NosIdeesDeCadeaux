@@ -21,10 +21,6 @@ public class IdeaGroup {
     @Expose
     private String formattedTotal;
 
-    public IdeaGroup() {
-        // For Hibernate
-    }
-
     public IdeaGroup(int id, double total) {
         this.id = id;
         this.total = total;

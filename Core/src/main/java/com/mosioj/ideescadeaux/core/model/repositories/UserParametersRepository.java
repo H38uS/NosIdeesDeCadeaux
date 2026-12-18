@@ -21,11 +21,8 @@ public class UserParametersRepository {
     private UserParametersRepository() {}
 
     private static UserParameter map(java.sql.ResultSet rs, User user) throws java.sql.SQLException {
-        UserParameter p = new UserParameter();
+        UserParameter p = new UserParameter(user, rs.getString("parameter_name"), rs.getString("parameter_value"));
         p.id = rs.getInt("id");
-        p.user = user;
-        p.parameterName = rs.getString("parameter_name");
-        p.parameterValue = rs.getString("parameter_value");
         return p;
     }
 
