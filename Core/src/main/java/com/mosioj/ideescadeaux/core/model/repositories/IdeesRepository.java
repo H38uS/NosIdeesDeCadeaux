@@ -265,6 +265,50 @@ public class IdeesRepository {
         });
     }
 
+    /**
+     * Idées soft-deleted d'un owner.
+     */
+    public static Set<Idee> getDeletedIdeasOf(User owner) {
+        return new LinkedHashSet<>(queryIdeas("""
+            WHERE i.owner = :owner
+              AND COALESCE(i.status, 'THERE') = 'DELETED'
+            ORDER BY i.modification_date DESC, i.id DESC
+            """, new MapSqlParameterSource("owner", owner.id)));
+    }
+
+    /**
+     * Idées non deleted où l'utilisateur a réservé / est dans un groupe / a sous-réservé.
+     * DISTINCT via LinkedHashSet ; jointures 1-N seulement pour le filtre, pas dans le SELECT principal.
+     */
+    public static Set<Idee> getIdeasWhereIDoParticipateIn(User thisOne) {
+        // 1) ids distincts (filtre booking)
+        List<Integer> ids = jdbc.query("""
+            SELECT DISTINCT i.id
+              FROM IDEES i
+              LEFT JOIN GROUP_IDEA_CONTENT gic ON gic.group_id = i.groupe_kdo_id
+              LEFT JOIN SOUS_RESERVATION sr ON sr.idee_id = i.id
+             WHERE COALESCE(i.status, 'THERE') <> 'DELETED'
+               AND (
+                    i.reserve = :uid
+                 OR gic.user_id = :uid
+                 OR sr.user_id = :uid
+               )
+            """,
+                Map.of("uid", thisOne.id),
+                (rs, row) -> rs.getInt("id"));
+
+        if (ids.isEmpty()) {
+            return Set.of();
+        }
+
+        // 2) chargement riche (même chemin que getIdea / getIdeasOf)
+        return new LinkedHashSet<>(queryIdeas("""
+            WHERE i.id IN (:ids)
+              AND COALESCE(i.status, 'THERE') <> 'DELETED'
+            ORDER BY p.ordre DESC, i.text, i.modification_date DESC, i.id DESC
+            """, new MapSqlParameterSource("ids", ids)));
+    }
+
     public static Set<Idee> getIdeasOf(User owner) {
         return new LinkedHashSet<>(queryIdeas("""
                 WHERE i.owner = :owner AND COALESCE(i.status, 'THERE') <> 'DELETED'
