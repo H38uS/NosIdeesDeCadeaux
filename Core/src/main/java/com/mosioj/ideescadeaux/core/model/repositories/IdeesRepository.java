@@ -156,9 +156,8 @@ public class IdeesRepository {
             return;
         }
         // Une requête de contenus par groupe (déjà JOIN user dans GroupIdeaContentRepository)
-        for (IdeaGroup group : groupsById.values()) {
-            group.setShares(GroupIdeaContentRepository.getContentOf(group));
-        }
+        Map<Integer, Set<IdeaGroupContent>> all = GroupIdeaContentRepository.getContentOf(groupsById.keySet());
+        groupsById.forEach((id, g) -> g.setShares(all.getOrDefault(id, Set.of())));
     }
 
     private static void attachCollections(List<Idee> ideas) {

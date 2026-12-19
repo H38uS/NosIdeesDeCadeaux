@@ -1,9 +1,6 @@
 package com.mosioj.ideescadeaux.core.model.repositories;
 
-import com.mosioj.ideescadeaux.core.model.entities.BookingInformation;
-import com.mosioj.ideescadeaux.core.model.entities.IdeaGroup;
-import com.mosioj.ideescadeaux.core.model.entities.User;
-import com.mosioj.ideescadeaux.core.model.entities.UserParameter;
+import com.mosioj.ideescadeaux.core.model.entities.*;
 import com.mosioj.ideescadeaux.core.model.entities.notifications.NType;
 import com.mosioj.ideescadeaux.core.model.entities.notifications.Notification;
 import com.mosioj.ideescadeaux.core.model.entities.notifications.NotificationActivation;
@@ -155,9 +152,8 @@ public class NotificationsRepository {
         for (Notification n : notifications) {
             n.getGroupParameter().ifPresent(g -> groups.putIfAbsent(g.id, g));
         }
-        for (IdeaGroup group : groups.values()) {
-            group.setShares(GroupIdeaContentRepository.getContentOf(group));
-        }
+        Map<Integer, Set<IdeaGroupContent>> all = GroupIdeaContentRepository.getContentOf(groups.keySet());
+        groups.forEach((id, g) -> g.setShares(all.getOrDefault(id, Set.of())));
     }
 
     // -------------------------------------------------------------------------

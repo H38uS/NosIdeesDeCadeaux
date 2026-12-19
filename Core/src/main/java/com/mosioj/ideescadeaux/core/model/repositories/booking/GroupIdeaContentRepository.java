@@ -9,9 +9,7 @@ import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Map;
-import java.util.Optional;
+import java.util.*;
 
 public class GroupIdeaContentRepository {
 
@@ -44,11 +42,28 @@ public class GroupIdeaContentRepository {
               INNER JOIN USERS u ON u.id = c.user_id
             """;
 
-    public static List<IdeaGroupContent> getContentOf(IdeaGroup group) {
-        return jdbc.query(
-                SELECT_WITH_USER + " WHERE c.group_id = :gid",
-                Map.of("gid", group.id),
-                mapper(group));
+    /**
+     * Charge les parts de plusieurs groupes en 1 requête (JOIN user).
+     */
+    public static Map<Integer, Set<IdeaGroupContent>> getContentOf(Collection<Integer> groupIds) {
+        if (groupIds == null || groupIds.isEmpty()) {
+            return Map.of();
+        }
+        Map<Integer, Set<IdeaGroupContent>> byGroup = new HashMap<>();
+        for (Integer id : groupIds) {
+            byGroup.put(id, new LinkedHashSet<>());
+        }
+        jdbc.query(
+                SELECT_WITH_USER + " WHERE c.group_id IN (:ids)",
+                Map.of("ids", groupIds),
+                rs -> {
+                    int gid = rs.getInt("group_id");
+                    // group stub pour le mapper existant
+                    IdeaGroup g = new IdeaGroup(gid, 0);
+                    IdeaGroupContent content = mapper(g).mapRow(rs, 0);
+                    byGroup.computeIfAbsent(gid, k -> new LinkedHashSet<>()).add(content);
+                });
+        return byGroup;
     }
 
     public static Optional<IdeaGroupContent> getParticipationOf(IdeaGroup group, User user) {

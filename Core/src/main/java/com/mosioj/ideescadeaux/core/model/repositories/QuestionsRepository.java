@@ -1,5 +1,6 @@
 package com.mosioj.ideescadeaux.core.model.repositories;
 
+import com.mosioj.ideescadeaux.core.model.entities.BookingInformation;
 import com.mosioj.ideescadeaux.core.model.entities.User;
 import com.mosioj.ideescadeaux.core.model.entities.text.Idee;
 import com.mosioj.ideescadeaux.core.model.entities.text.Question;
@@ -64,18 +65,20 @@ public class QuestionsRepository {
     public static Optional<Question> getQuestion(int id) {
         List<Question> list = jdbc.query("""
                 SELECT q.id, q.text, q.written_on, q.updatedAt, q.idea_id,
-                       u.id AS u_id, u.email AS u_email, u.name AS u_name, u.avatar AS u_avatar
+                       u.id AS u_id, u.name AS u_name, u.email AS u_email, u.avatar AS u_avatar
                   FROM QUESTIONS q
                   INNER JOIN USERS u ON u.id = q.written_by
                  WHERE q.id = :id
                 """, Map.of("id", id), (rs, i) -> {
-            User u = new User(rs.getInt("u_id"),
+            User u = new User(
+                    rs.getInt("u_id"),
                     rs.getString("u_name"),
                     rs.getString("u_email"),
                     rs.getString("u_avatar"));
-            int ideaId = rs.getInt("idea_id");
-            Idee idea = IdeesRepository.getIdea(ideaId).or(() -> IdeesRepository.getDeletedIdea(ideaId)).orElse(null);
-            Question q = new Question(rs.getInt("id"), u, idea, rs.getObject("written_on", LocalDateTime.class));
+            // Stub minimal : l'appelant a souvent déjà l'idée ; évite getIdea N+1
+            Idee stub = new Idee(BookingInformation.noBooking());
+            stub.id = rs.getInt("idea_id");
+            Question q = new Question(rs.getInt("id"), u, stub, rs.getObject("written_on", LocalDateTime.class));
             q.setText(rs.getString("text"));
             q.updatedAt = rs.getObject("updatedAt", LocalDateTime.class);
             return q;

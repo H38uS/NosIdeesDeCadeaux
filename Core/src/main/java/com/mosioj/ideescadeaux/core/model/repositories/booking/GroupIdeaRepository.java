@@ -26,12 +26,9 @@ public class GroupIdeaRepository {
 
     private static IdeaGroup mapGroup(java.sql.ResultSet rs) throws java.sql.SQLException {
         IdeaGroup g = new IdeaGroup(rs.getInt("id"), rs.getDouble("needed_price"));
-        g.setShares(GroupIdeaContentRepository.getContentOf(g));
+        Map<Integer, Set<IdeaGroupContent>> all = GroupIdeaContentRepository.getContentOf(Set.of(g.id));
+        g.setShares(all.getOrDefault(g.id, Set.of()));
         return g;
-    }
-
-    public static Optional<IdeaGroup> getGroup(int id) {
-        return getGroupDetails(id);
     }
 
     public static Optional<IdeaGroup> getGroupDetails(Integer groupId) {

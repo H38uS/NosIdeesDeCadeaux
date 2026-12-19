@@ -2,8 +2,8 @@ package com.mosioj.ideescadeaux.core.model.entities;
 
 import com.google.gson.annotations.Expose;
 
+import java.util.Collection;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Objects;
 import java.util.Set;
 
@@ -61,7 +61,7 @@ public class IdeaGroup {
         return String.valueOf(id);
     }
 
-    public void setShares(List<IdeaGroupContent> shares) {
+    public void setShares(Collection<IdeaGroupContent> shares) {
         this.ideaGroupContents = new HashSet<>(shares);
     }
 
