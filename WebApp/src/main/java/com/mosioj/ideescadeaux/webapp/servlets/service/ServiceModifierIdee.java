@@ -91,7 +91,7 @@ public class ServiceModifierIdee extends ServicePost<IdeaModification> {
                 }
                 idea.image = image;
                 idea.setLastModified(LocalDateTime.now());
-                IdeesRepository.updateIdea(idea);
+                IdeesRepository.updateIdeaContent(idea);
 
                 // Ajout de notification aux amis si l'anniversaire approche
                 IdeaLogic.addModificationNotification(thisOne, policy.getIdea(), false);

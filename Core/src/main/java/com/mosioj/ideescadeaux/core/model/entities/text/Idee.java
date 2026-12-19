@@ -72,6 +72,17 @@ public class Idee extends EntityWithText {
     @Expose
     public boolean hasBeenDeleted;
 
+    /** Miroir de la colonne IDEES.reserve_le (pas stocké dans BookingInformation). */
+    private LocalDateTime bookedOn;
+
+    public LocalDateTime getBookedOn() {
+        return bookedOn;
+    }
+
+    public void setBookedOn(LocalDateTime bookedOn) {
+        this.bookedOn = bookedOn;
+    }
+
     public void setLastModified(LocalDateTime lastModified) {
         this.lastModified = lastModified;
         this.modificationDate = MyDateFormatViewer.formatOrElse(lastModified, "-- on ne sait pas --");

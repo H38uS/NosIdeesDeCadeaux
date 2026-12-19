@@ -104,6 +104,8 @@ public class IdeesRepository {
         idea.setStatus(rs.getString("status"));
         idea.setLastModified(rs.getObject("modification_date", LocalDateTime.class));
         idea.createdOn = rs.getObject("cree_le", LocalDateTime.class);
+        idea.setBookedOn(bookedOn);
+        idea.bookingInformation = BookingInformation.fromAllPossibilities(bookedBy, group, isSubBooked, bookedOn);
 
         idea.owner = mapUser(rs, "o_");
         idea.surpriseBy = mapUser(rs, "s_");
@@ -378,8 +380,8 @@ public class IdeesRepository {
                 .addValue("reserveLe", reserveLe);
     }
 
-    private static MapSqlParameterSource coreParams(Idee idea, LocalDateTime bookedOn) {
-        return bookingParams(idea, bookedOn)
+    private static MapSqlParameterSource coreParams(Idee idea) {
+        return bookingParams(idea, null)
                 .addValue("text", idea.getText())
                 .addValue("owner", idea.owner != null ? idea.owner.id : null)
                 .addValue("priorite", idea.priority != null ? idea.priority.id : null)
@@ -414,7 +416,7 @@ public class IdeesRepository {
                   :text, :owner, :reserve, :groupe, :priorite, :type, :surprise, :image,
                   :reserveLe, :modif, :sous, :creePar, :creeLe, :status
                 )
-                """, coreParams(idea, null), kh, new String[]{"id"});
+                """, coreParams(idea), kh, new String[]{"id"});
 
         Number key = kh.getKey();
         if (key != null) {
@@ -427,102 +429,11 @@ public class IdeesRepository {
         return idea;
     }
 
-    /**
-     * @param bookedOn date de résa à persister (null = aucune / clear selon BookingType.NONE)
-     */
-    public static void updateIdea(Idee idea, LocalDateTime bookedOn) {
-        idea.setLastModified(LocalDateTime.now());
-        jdbc.update("""
-                UPDATE IDEES SET
-                  text = :text,
-                  owner = :owner,
-                  reserve = :reserve,
-                  groupe_kdo_id = :groupe,
-                  priorite = :priorite,
-                  type = :type,
-                  surprise_par = :surprise,
-                  image = :image,
-                  reserve_le = :reserveLe,
-                  modification_date = :modif,
-                  a_sous_reservation = :sous,
-                  status = :status
-                WHERE id = :id
-                """, coreParams(idea, bookedOn).addValue("id", idea.id));
-    }
-
-    public static void updateIdea(Idee idea) {
-        // Ne force pas une nouvelle date de résa : on dérive uniquement des FKs booking
-        LocalDateTime bookedOn = idea.getBookingInformation()
-                .filter(BookingInformation::isBooked)
-                .map(bi -> LocalDateTime.now()) // si tu préfères conserver l'ancienne, voir note ci-dessous
-                .orElse(null);
-        updateIdea(idea, bookedOn);
-    }
-
-    public static void reserver(Idee idea, User user) {
-        LocalDateTime now = LocalDateTime.now();
-        idea.bookingInformation = BookingInformation.fromASingleUser(user, now);
-        updateIdea(idea, now);
-    }
-
-    public static void sousReserver(Idee idea) {
-        LocalDateTime now = LocalDateTime.now();
-        idea.bookingInformation = BookingInformation.fromAPartialReservation(now);
-        updateIdea(idea, now);
-    }
-
-    public static void bookByGroup(Idee idea, IdeaGroup group) {
-        LocalDateTime now = LocalDateTime.now();
-        idea.bookingInformation = BookingInformation.fromAGroup(group, now);
-        updateIdea(idea, now);
-    }
-
-    public static void dereserver(Idee idea, User user) {
-        boolean isBooker = idea.getBookingInformation()
-                .flatMap(BookingInformation::getBookingOwner)
-                .map(user::equals)
-                .orElse(false);
-        if (isBooker) {
-            idea.bookingInformation =BookingInformation.noBooking();
-            updateIdea(idea, null);
-        }
-    }
-
     public static boolean canBook(Idee idea, User user) {
         boolean notBooked = idea.getBookingInformation()
                 .map(bi -> !bi.isBooked() || bi.isSubBooked())
                 .orElse(true);
         return UserRelationsRepository.associationExists(idea.owner, user) && notBooked;
-    }
-
-    public static void toutDereserverSaufSousReservation(Idee idee) {
-        idee.getBookingInformation().flatMap(BookingInformation::getBookingGroup).ifPresent(group -> {
-            GroupIdeaContentRepository.removeParticipationTo(group);
-            GroupIdeaRepository.deleteGroup(group);
-        });
-        // Conserve PARTIAL si c'était le cas
-        boolean partial = idee.getBookingType() == BookingInformation.BookingType.PARTIAL;
-        LocalDateTime now = LocalDateTime.now();
-        if (partial) {
-            idee.bookingInformation = BookingInformation.fromAPartialReservation(now);
-            updateIdea(idee, now);
-        } else {
-            idee.bookingInformation = BookingInformation.noBooking();
-            updateIdea(idee, null);
-        }
-    }
-
-    public static void toutDereserver(Idee idee) {
-        SousReservationRepository.remove(idee);
-        if (idee.partialBooking != null) {
-            idee.partialBooking.clear();
-        }
-        idee.getBookingInformation().flatMap(BookingInformation::getBookingGroup).ifPresent(group -> {
-            GroupIdeaContentRepository.removeParticipationTo(group);
-            GroupIdeaRepository.deleteGroup(group);
-        });
-        idee.bookingInformation = BookingInformation.noBooking();
-        updateIdea(idee, null);
     }
 
     public static void trueRemove(Idee idea) {
@@ -535,17 +446,6 @@ public class IdeesRepository {
             });
             jdbc.update("DELETE FROM IDEES WHERE id = :id", Map.of("id", idea.id));
         });
-    }
-
-    public static void remove(Idee idea) throws java.sql.SQLException {
-        logger.debug("Suppression de l'idée: {}", idea.id);
-        if (idea.isASurprise()) {
-            trueRemove(idea);
-        } else {
-            idea.setStatus("DELETED");
-            idea.setLastModified(LocalDateTime.now());
-            updateIdea(idea, null);
-        }
     }
 
     public static boolean hasIdeas(User user) {
@@ -568,13 +468,130 @@ public class IdeesRepository {
                 """, (rs, i) -> rs.getString(1));
     }
 
+    /** Contenu métier uniquement — ne touche PAS reserve / groupe_kdo_id / a_sous_reservation / reserve_le. */
+    public static void updateIdeaContent(Idee idea) {
+        idea.setLastModified(LocalDateTime.now());
+        jdbc.update("""
+            UPDATE IDEES SET
+              text = :text,
+              owner = :owner,
+              priorite = :priorite,
+              type = :type,
+              surprise_par = :surprise,
+              image = :image,
+              modification_date = :modif,
+              status = :status
+            WHERE id = :id
+            """,
+                new MapSqlParameterSource()
+                        .addValue("text", idea.getText())
+                        .addValue("owner", idea.owner != null ? idea.owner.id : null)
+                        .addValue("priorite", idea.priority != null ? idea.priority.id : null)
+                        .addValue("type", idea.categorie != null ? idea.categorie.getTitle() : null)
+                        .addValue("surprise", idea.surpriseBy != null ? idea.surpriseBy.id : null)
+                        .addValue("image", idea.image)
+                        .addValue("modif", idea.getLastModified())
+                        .addValue("status", idea.getStatus())
+                        .addValue("id", idea.id));
+    }
+
+    /** Colonnes de réservation uniquement, date = idea.getBookedOn(). */
+    public static void updateIdeaBooking(Idee idea) {
+        idea.setLastModified(LocalDateTime.now());
+        jdbc.update("""
+            UPDATE IDEES SET
+              reserve = :reserve,
+              groupe_kdo_id = :groupe,
+              a_sous_reservation = :sous,
+              reserve_le = :reserveLe,
+              modification_date = :modif
+            WHERE id = :id
+            """,
+                bookingParams(idea, idea.getBookedOn())
+                        .addValue("modif", idea.getLastModified())
+                        .addValue("id", idea.id));
+    }
+
+    public static void reserver(Idee idea, User user) {
+        LocalDateTime now = LocalDateTime.now();
+        idea.setBookedOn(now);
+        idea.bookingInformation = BookingInformation.fromASingleUser(user, now);
+        updateIdeaBooking(idea);
+    }
+
+    public static void sousReserver(Idee idea) {
+        LocalDateTime now = LocalDateTime.now();
+        idea.setBookedOn(now);
+        idea.bookingInformation = BookingInformation.fromAPartialReservation(now);
+        updateIdeaBooking(idea);
+    }
+
+    public static void bookByGroup(Idee idea, IdeaGroup group) {
+        LocalDateTime now = LocalDateTime.now();
+        idea.setBookedOn(now);
+        idea.bookingInformation = BookingInformation.fromAGroup(group, now);
+        updateIdeaBooking(idea);
+    }
+
+    public static void dereserver(Idee idea, User user) {
+        boolean isBooker = idea.getBookingInformation()
+                .flatMap(BookingInformation::getBookingOwner)
+                .map(user::equals)
+                .orElse(false);
+        if (isBooker) {
+            idea.setBookedOn(null);
+            idea.bookingInformation = BookingInformation.noBooking();
+            updateIdeaBooking(idea);
+        }
+    }
+
+    public static void toutDereserverSaufSousReservation(Idee idee) {
+        idee.getBookingInformation().flatMap(BookingInformation::getBookingGroup).ifPresent(group -> {
+            GroupIdeaContentRepository.removeParticipationTo(group);
+            GroupIdeaRepository.deleteGroup(group);
+        });
+        boolean partial = idee.getBookingType() == BookingInformation.BookingType.PARTIAL;
+        if (partial) {
+            // garde PARTIAL + bookedOn existant
+            idee.bookingInformation = BookingInformation.fromAPartialReservation(idee.getBookedOn());
+        } else {
+            idee.setBookedOn(null);
+            idee.bookingInformation = BookingInformation.noBooking();
+        }
+        updateIdeaBooking(idee);
+    }
+
+    public static void toutDereserver(Idee idee) {
+        SousReservationRepository.remove(idee);
+        if (idee.partialBooking != null) {
+            idee.partialBooking.clear();
+        }
+        idee.getBookingInformation().flatMap(BookingInformation::getBookingGroup).ifPresent(group -> {
+            GroupIdeaContentRepository.removeParticipationTo(group);
+            GroupIdeaRepository.deleteGroup(group);
+        });
+        idee.setBookedOn(null);
+        idee.bookingInformation = BookingInformation.noBooking();
+        updateIdeaBooking(idee);
+    }
+
+    public static void remove(Idee idea) throws java.sql.SQLException {
+        logger.debug("Suppression de l'idée: {}", idea.id);
+        if (idea.isASurprise()) {
+            trueRemove(idea);
+        } else {
+            idea.setStatus("DELETED");
+            updateIdeaContent(idea); // status seulement — réserve intacte si besoin historique
+        }
+    }
+
     public static void restoreIdea(Idee idea, boolean restoreBooking) {
         idea.setStatus(null);
-        idea.setLastModified(LocalDateTime.now());
         if (!restoreBooking) {
             toutDereserver(idea);
+            updateIdeaContent(idea);
         } else {
-            updateIdea(idea);
+            updateIdeaContent(idea);
         }
     }
 }
