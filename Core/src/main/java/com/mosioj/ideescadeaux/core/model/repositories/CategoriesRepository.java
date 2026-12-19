@@ -12,24 +12,27 @@ import java.util.Optional;
 public class CategoriesRepository {
 
     private static final NamedParameterJdbcTemplate jdbc = JdbcUtil.getJdbc();
-
+    
     private static final RowMapper<Categorie> MAPPER = (rs, i) ->
-            new Categorie(rs.getString("nom"),
+            new Categorie(
+                    rs.getString("nom"),
                     rs.getString("image"),
                     rs.getString("alt"),
-                    rs.getString("type"));
-
-    private CategoriesRepository() {}
+                    rs.getString("title")
+            );
 
     public static List<Categorie> getCategories() {
-        return jdbc.query("SELECT nom, image, alt, type FROM CATEGORIES ORDER BY nom", MAPPER);
+        return jdbc.query(
+                "SELECT nom, image, alt, title FROM CATEGORIES ORDER BY nom",
+                MAPPER);
     }
 
     public static Optional<Categorie> getCategory(String type) {
         if (type == null) return Optional.empty();
-        List<Categorie> list = jdbc.query(
-                "SELECT nom, image, alt, type FROM CATEGORIES WHERE type = :type",
-                Map.of("type", type), MAPPER);
-        return list.stream().findFirst();
+        // "type" côté idée = valeur de CATEGORIES.nom
+        return jdbc.query(
+                "SELECT nom, image, alt, title FROM CATEGORIES WHERE nom = :nom",
+                Map.of("nom", type),
+                MAPPER).stream().findFirst();
     }
 }

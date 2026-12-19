@@ -57,7 +57,7 @@ public class IdeesRepository {
             
               p.id AS p_id, p.nom AS p_nom, p.ordre AS p_ordre, p.image AS p_image,
             
-              cat.nom AS cat_nom, cat.image AS cat_image, cat.alt AS cat_alt, cat.type AS cat_type,
+              cat.nom AS cat_nom, cat.image AS cat_image, cat.alt AS cat_alt, cat.nom AS cat_type,
             
               g.id AS g_id, g.needed_price AS g_needed_price
             FROM IDEES i
@@ -66,7 +66,7 @@ public class IdeesRepository {
             LEFT JOIN USERS s ON s.id = i.surprise_par
             LEFT JOIN USERS c ON c.id = i.cree_par
             LEFT JOIN PRIORITES p ON p.id = i.priorite
-            LEFT JOIN CATEGORIES cat ON cat.type = i.type
+            LEFT JOIN CATEGORIES cat ON cat.nom = i.type
             LEFT JOIN GROUP_IDEA g ON g.id = i.groupe_kdo_id
             """;
 
@@ -385,7 +385,7 @@ public class IdeesRepository {
                 .addValue("text", idea.getText())
                 .addValue("owner", idea.owner != null ? idea.owner.id : null)
                 .addValue("priorite", idea.priority != null ? idea.priority.id : null)
-                .addValue("type", idea.categorie != null ? idea.categorie.getTitle() : null)
+                .addValue("type", idea.categorie != null ? idea.categorie.name : null)
                 .addValue("surprise", idea.surpriseBy != null ? idea.surpriseBy.id : null)
                 .addValue("image", idea.image)
                 .addValue("modif", idea.getLastModified())
@@ -487,7 +487,7 @@ public class IdeesRepository {
                         .addValue("text", idea.getText())
                         .addValue("owner", idea.owner != null ? idea.owner.id : null)
                         .addValue("priorite", idea.priority != null ? idea.priority.id : null)
-                        .addValue("type", idea.categorie != null ? idea.categorie.getTitle() : null)
+                        .addValue("type", idea.categorie != null ? idea.categorie.name : null)
                         .addValue("surprise", idea.surpriseBy != null ? idea.surpriseBy.id : null)
                         .addValue("image", idea.image)
                         .addValue("modif", idea.getLastModified())
