@@ -58,7 +58,7 @@ public class WebAppTemplateTest {
 
         ds = new DataSourceIdKDo();
         String email = UsersRepository.getUser(3).map(User::getEmail).orElseThrow(SQLException::new);
-        Assert.assertEquals("ymosio@wanadzdzdzdoo.fr", email);
+        Assert.assertEquals("ymosio@wanadoo.toto", email);
 
         String values = Stream.of(NType.values()).map(v -> "'" + v + "'").collect(Collectors.joining(","));
         ds.executeUpdate("update USER_PARAMETERS set parameter_value = 'SITE' where parameter_name in (" +
