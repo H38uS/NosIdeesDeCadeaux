@@ -24,7 +24,7 @@ public class UserChangePwdRequestRepository {
     public static void insertRequest(int userId, int tokenId) {
         jdbc.update("""
                         INSERT INTO %s (user_id, token_id, expiration)
-                        VALUES (:userId, :tokenId, DATE_ADD(NOW(), INTERVAL {4} DAY)))
+                        VALUES (:userId, :tokenId, DATE_ADD(NOW(), INTERVAL 4 DAY))
                         """.formatted(TABLE),
                 new MapSqlParameterSource()
                         .addValue("userId", userId)

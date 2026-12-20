@@ -15,3 +15,4 @@ Tasks/dev.properties
 Tasks/prod.properties
 WebApp/dev.properties
 WebApp/prod.properties
+/test.properties

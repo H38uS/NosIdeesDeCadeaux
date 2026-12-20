@@ -67,44 +67,6 @@
                     <finalName>NosIdeesDeCadeauxTasks</finalName>
                 </configuration>
             </plugin>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-resources-plugin</artifactId>
-                <executions>
-                    <!-- Écrase le binding default pour CE module -->
-                    <execution>
-                        <id>default-testResources</id>
-                        <phase>process-test-resources</phase>
-                        <goals>
-                            <goal>testResources</goal>
-                        </goals>
-                        <configuration>
-                            <filters>
-                                <filter>${maven.multiModuleProjectDirectory}/dev.properties</filter>
-                            </filters>
-                            <resources>
-                                <resource>
-                                    <directory>src/test/resources</directory>
-                                    <filtering>true</filtering>
-                                </resource>
-                            </resources>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-
-            <!-- Optionnel mais très efficace : impose les props DEV au process de test -->
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-surefire-plugin</artifactId>
-                <configuration>
-                    <systemPropertyVariables>
-                        <!-- Ces ${} sont résolus au moment du build Maven ;
-                             on force la lecture depuis un fichier DEV dédié via le filtre testResources.
-                             En plus, on peut surcharger ainsi si besoin. -->
-                    </systemPropertyVariables>
-                </configuration>
-            </plugin>
         </plugins>
     </build>
 </project>

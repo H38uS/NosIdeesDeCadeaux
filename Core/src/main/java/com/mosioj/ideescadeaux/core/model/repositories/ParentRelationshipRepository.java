@@ -43,7 +43,7 @@ public class ParentRelationshipRepository {
         jdbc.update("""
                 DELETE FROM PARENT_RELATIONSHIP
                  WHERE child_id = :id
-                """, Map.of("id", child));
+                """, Map.of("id", child.id));
     }
 
     public static List<User> getChildren(User parent) {

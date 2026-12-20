@@ -174,7 +174,7 @@
             </properties>
             <build>
                 <filters>
-                    <filter>${maven.multiModuleProjectDirectory}/dev.properties</filter>
+                    <filter>${maven.multiModuleProjectDirectory}/test.properties</filter>
                 </filters>
             </build>
         </profile>
@@ -245,7 +245,7 @@
                         </goals>
                         <configuration>
                             <filters>
-                                <filter>${maven.multiModuleProjectDirectory}/dev.properties</filter>
+                                <filter>${maven.multiModuleProjectDirectory}/test.properties</filter>
                             </filters>
                             <resources>
                                 <resource>
