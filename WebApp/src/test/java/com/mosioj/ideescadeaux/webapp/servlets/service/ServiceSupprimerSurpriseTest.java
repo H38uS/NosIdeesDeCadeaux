@@ -22,7 +22,7 @@ public class ServiceSupprimerSurpriseTest extends AbstractTestServletWebApp {
     public void shouldNotBePossibleToDeleteOurSurpriseAddedByFriend() throws SQLException {
 
         // Given
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(firefox)
                                                     .withText("une surprise")
@@ -45,7 +45,7 @@ public class ServiceSupprimerSurpriseTest extends AbstractTestServletWebApp {
     public void shouldBePossibleToDeleteASupriseWeMade() throws SQLException {
 
         // Given
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(friendOfFirefox)
                                                     .withText("une surprise")
@@ -66,7 +66,7 @@ public class ServiceSupprimerSurpriseTest extends AbstractTestServletWebApp {
     public void shouldNotBePossibleToDeleteNonSuprise() throws SQLException {
 
         // Given
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(friendOfFirefox)
                                                     .withText("une surprise")

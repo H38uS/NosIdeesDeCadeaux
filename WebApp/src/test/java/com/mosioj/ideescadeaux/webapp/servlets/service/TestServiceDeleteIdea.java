@@ -29,7 +29,7 @@ public class TestServiceDeleteIdea extends AbstractTestServletWebApp {
     @Test
     public void testDelete() throws SQLException {
 
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(firefox)
                                                     .withText("generated")
@@ -48,7 +48,7 @@ public class TestServiceDeleteIdea extends AbstractTestServletWebApp {
     public void testDeleteWithGroupBooking() throws SQLException {
 
         // Creation de l'idée
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(firefox)
                                                     .withText("generated")
@@ -85,7 +85,7 @@ public class TestServiceDeleteIdea extends AbstractTestServletWebApp {
     @Test
     public void testUnderlyingNotificationAreWellRemoved() throws SQLException {
 
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idea = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(firefox)
                                                     .withText("generated")
@@ -132,7 +132,7 @@ public class TestServiceDeleteIdea extends AbstractTestServletWebApp {
     public void shouldNotBePossibleToDeleteOurSurprise() throws SQLException {
 
         // Given
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(firefox)
                                                     .withText("une surprise")
@@ -157,7 +157,7 @@ public class TestServiceDeleteIdea extends AbstractTestServletWebApp {
     public void shouldBePossibleToDeleteOurSurprise() throws SQLException {
 
         // Given
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(friendOfFirefox)
                                                     .withText("une surprise")

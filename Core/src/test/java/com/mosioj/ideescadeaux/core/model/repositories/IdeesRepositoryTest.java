@@ -20,7 +20,7 @@ public class IdeesRepositoryTest extends TemplateTest {
     @Test
     public void testAddSmiley() throws SQLException {
         String text = "😀😑😎😣😣😲😩😨🤢🤮🚛🚑🛫✈";
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Categorie c = CategoriesRepository.getCategory("bd").orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(firefox)

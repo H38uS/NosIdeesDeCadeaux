@@ -48,7 +48,7 @@ public class ServiceMesReservationsTest extends AbstractTestServletWebApp {
     public void deletedIdeasAreNotInMyBooking() throws SQLException {
 
         // Deleting a booked idea
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(friendOfFirefox)
                                                     .withText("Deleted IDea")
