@@ -23,7 +23,7 @@ public final class JdbcUtil {
     }
 
     private static DataSource resolveDataSource() {
-        // 1) JNDI (PROD / Tomcat)
+        // 1) JNDI (WebApp / Tomcat uniquement)
         try {
             DataSource ds = (DataSource) new InitialContext()
                     .lookup("java:comp/env/jdbc/web-db");
@@ -31,25 +31,44 @@ public final class JdbcUtil {
                 return ds;
             }
         } catch (Exception ignored) {
-            // pas dans Tomcat → fallback propriétés
+            // hors Tomcat → suite
         }
 
-        // 2) Propriétés (tests + run main hors Tomcat)
+        // 2) System properties (-D...) puis env, puis jdbc.properties
         Properties props = load();
-        String url = first(System.getProperty("db.url"), props.getProperty("db.url"));
-        String user = first(System.getProperty("db.username"), props.getProperty("db.username"));
-        String pass = first(System.getProperty("db.password"), props.getProperty("db.password"));
+        String url = first(
+                System.getProperty("db.url"),
+                System.getenv("DB_URL"),
+                props.getProperty("db.url"));
+        String user = first(
+                System.getProperty("db.username"),
+                System.getenv("DB_USERNAME"),
+                props.getProperty("db.username"));
+        String pass = first(
+                System.getProperty("db.password"),
+                System.getenv("DB_PASSWORD"),
+                props.getProperty("db.password"));
 
         if (url == null || url.isBlank()) {
             throw new ExceptionInInitializerError(
-                    "Ni JNDI jdbc/web-db ni db.url (jdbc.properties / -Ddb.url)");
+                    "Ni JNDI, ni DB_URL/-Ddb.url, ni jdbc.properties");
         }
+        url = url.replace("&amp;", "&").trim();
         DriverManagerDataSource ds = new DriverManagerDataSource();
         ds.setDriverClassName("com.mysql.cj.jdbc.Driver");
         ds.setUrl(url);
         ds.setUsername(user);
         ds.setPassword(pass != null ? pass : "");
         return ds;
+    }
+
+    private static String first(String... values) {
+        for (String v : values) {
+            if (v != null && !v.isBlank()) {
+                return v;
+            }
+        }
+        return null;
     }
 
     private static Properties load() {
@@ -60,14 +79,9 @@ public final class JdbcUtil {
             if (in != null) {
                 p.load(in);
             }
-        } catch (Exception ignored) {}
+        } catch (Exception ignored) {
+        }
         return p;
-    }
-
-    private static String first(String a, String b) {
-        if (a != null && !a.isBlank()) return a;
-        if (b != null && !b.isBlank()) return b;
-        return null;
     }
 
     public static <T> T doInTransaction(Function<NamedParameterJdbcTemplate, T> work) {
@@ -80,7 +94,10 @@ public final class JdbcUtil {
             con.commit();
             return result;
         } catch (Exception e) {
-            try { con.rollback(); } catch (SQLException ignored) {}
+            try {
+                con.rollback();
+            } catch (SQLException ignored) {
+            }
             throw new RuntimeException(e);
         } finally {
             DataSourceUtils.releaseConnection(con, ds);
@@ -88,7 +105,10 @@ public final class JdbcUtil {
     }
 
     public static void doInTransaction(Runnable work) {
-        doInTransaction(jdbc -> { work.run(); return null; });
+        doInTransaction(jdbc -> {
+            work.run();
+            return null;
+        });
     }
 
     public static String sanitizeSQLLike(String parameter) {
