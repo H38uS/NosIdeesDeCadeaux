@@ -233,30 +233,5 @@
                 </plugin>
             </plugins>
         </pluginManagement>
-        <plugins>
-            <plugin>
-                <groupId>org.apache.maven.plugins</groupId>
-                <artifactId>maven-resources-plugin</artifactId>
-                <executions>
-                    <execution>
-                        <id>default-testResources</id>
-                        <phase>process-test-resources</phase>
-                        <goals><goal>testResources</goal></goals>
-                        <configuration>
-                            <!-- UNIQUE filtre test — ignore DEV/PROD -->
-                            <filters>
-                                <filter>${maven.multiModuleProjectDirectory}/config/test.properties</filter>
-                            </filters>
-                            <resources>
-                                <resource>
-                                    <directory>src/test/resources</directory>
-                                    <filtering>true</filtering>
-                                </resource>
-                            </resources>
-                        </configuration>
-                    </execution>
-                </executions>
-            </plugin>
-        </plugins>
     </build>
 </project>

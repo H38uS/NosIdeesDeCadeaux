@@ -16,3 +16,4 @@ Tasks/prod.properties
 WebApp/dev.properties
 WebApp/prod.properties
 /config/test.properties
+test-jdbc.properties

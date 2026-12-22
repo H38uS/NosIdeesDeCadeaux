@@ -56,7 +56,7 @@ public final class JdbcUtil {
         Properties p = new Properties();
         // Classpath : en test, test-classes est avant classes → jdbc.properties TEST
         try (InputStream in = JdbcUtil.class.getClassLoader()
-                .getResourceAsStream("jdbc.properties")) {
+                .getResourceAsStream("test-jdbc.properties")) {
             if (in != null) {
                 p.load(in);
             }
