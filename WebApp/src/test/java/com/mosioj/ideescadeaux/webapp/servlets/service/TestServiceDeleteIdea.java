@@ -29,7 +29,7 @@ public class TestServiceDeleteIdea extends AbstractTestServletWebApp {
     @Test
     public void testDelete() throws SQLException {
 
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(firefox)
                                                     .withText("generated")
@@ -48,7 +48,7 @@ public class TestServiceDeleteIdea extends AbstractTestServletWebApp {
     public void testDeleteWithGroupBooking() throws SQLException {
 
         // Creation de l'idée
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(firefox)
                                                     .withText("generated")
@@ -85,7 +85,7 @@ public class TestServiceDeleteIdea extends AbstractTestServletWebApp {
     @Test
     public void testUnderlyingNotificationAreWellRemoved() throws SQLException {
 
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idea = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(firefox)
                                                     .withText("generated")
@@ -93,8 +93,8 @@ public class TestServiceDeleteIdea extends AbstractTestServletWebApp {
         assertEquals(1, ds.selectCountStar("select count(*) from IDEES where id = ?", idea.getId()));
 
         Notification isUpToDate = NType.IS_IDEA_UP_TO_DATE.with(friendOfFirefox, idea).sendItTo(firefox);
-        IsUpToDateQuestionsRepository.addAssociation(idea, friendOfFirefox);
-        assertTrue(IsUpToDateQuestionsRepository.associationExists(idea, friendOfFirefox));
+        IsUpToDateQuestionsRepository.add(friendOfFirefox, idea);
+        assertTrue(IsUpToDateQuestionsRepository.exists(friendOfFirefox, idea));
         Notification confirmedUpToDate = NType.CONFIRMED_UP_TO_DATE.with(firefox, idea).sendItTo(friendOfFirefox);
         IdeaGroup group = GroupIdeaRepository.createAGroup(100, 50, firefox);
         Notification groupSuggestion = NType.GROUP_IDEA_SUGGESTION.with(firefox, idea, group).sendItTo(friendOfFirefox);
@@ -123,7 +123,7 @@ public class TestServiceDeleteIdea extends AbstractTestServletWebApp {
         assertNotifDoesNotExists(newComment);
         assertNotifDoesNotExists(newQuestion);
         assertNotifDoesNotExists(recurentUnbook);
-        assertFalse(IsUpToDateQuestionsRepository.associationExists(idea, friendOfFirefox));
+        assertFalse(IsUpToDateQuestionsRepository.exists(friendOfFirefox, idea));
 
         GroupIdeaRepository.deleteGroup(group);
     }
@@ -132,7 +132,7 @@ public class TestServiceDeleteIdea extends AbstractTestServletWebApp {
     public void shouldNotBePossibleToDeleteOurSurprise() throws SQLException {
 
         // Given
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(firefox)
                                                     .withText("une surprise")
@@ -157,7 +157,7 @@ public class TestServiceDeleteIdea extends AbstractTestServletWebApp {
     public void shouldBePossibleToDeleteOurSurprise() throws SQLException {
 
         // Given
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(friendOfFirefox)
                                                     .withText("une surprise")

@@ -2,7 +2,7 @@ package com.mosioj.ideescadeaux.webapp.servlets.controllers.compte;
 
 import com.mosioj.ideescadeaux.core.model.entities.User;
 import com.mosioj.ideescadeaux.core.model.repositories.UserChangePwdRequestRepository;
-import com.mosioj.ideescadeaux.core.utils.db.HibernateUtil;
+import com.mosioj.ideescadeaux.core.model.repositories.UsersRepository;
 import com.mosioj.ideescadeaux.webapp.servlets.logichelpers.CompteInteractions;
 import com.mosioj.ideescadeaux.webapp.servlets.rootservlet.IdeesCadeauxGetAndPostServlet;
 import com.mosioj.ideescadeaux.webapp.servlets.securitypolicy.PasswordChangeRequest;
@@ -36,7 +36,7 @@ public class ChangerMotDePasseDepuisReinit extends IdeesCadeauxGetAndPostServlet
     }
 
     @Override
-    public void ideesKDoPOST(HttpServletRequest request, HttpServletResponse response) throws SQLException {
+    public void ideesKDoPOST(HttpServletRequest request, HttpServletResponse response) {
 
         CompteInteractions helper = new CompteInteractions();
         User user = policy.getUser();
@@ -64,7 +64,7 @@ public class ChangerMotDePasseDepuisReinit extends IdeesCadeauxGetAndPostServlet
 
         UserChangePwdRequestRepository.deleteAssociation(user.id);
         user.setPassword(digested);
-        HibernateUtil.update(user);
+        UsersRepository.update(user);
 
         RootingsUtils.rootToPage(SUCCES_PAGE_URL, request, response);
     }

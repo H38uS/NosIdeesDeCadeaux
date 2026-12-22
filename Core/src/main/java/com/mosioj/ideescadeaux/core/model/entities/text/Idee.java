@@ -3,86 +3,56 @@ package com.mosioj.ideescadeaux.core.model.entities.text;
 import com.google.gson.annotations.Expose;
 import com.mosioj.ideescadeaux.core.model.entities.*;
 import com.mosioj.ideescadeaux.core.utils.date.MyDateFormatViewer;
-import org.hibernate.annotations.CreationTimestamp;
 
-import javax.persistence.*;
 import java.text.MessageFormat;
 import java.time.LocalDateTime;
 import java.util.*;
 
-@Entity(name = "IDEES")
 public class Idee extends EntityWithText {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Expose
-    private int id;
+    public int id;
 
-    @ManyToOne
-    @JoinColumn(name = "owner")
     @Expose
     public User owner;
 
-    @ManyToOne
-    @JoinColumn(name = "reserve")
-    public User bookedBy;
-
-    @ManyToOne
-    @JoinColumn(name = "type")
     @Expose
     public Categorie categorie;
 
-    @ManyToOne
-    @JoinColumn(name = "groupe_kdo_id")
-    public IdeaGroup group;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "priorite")
     @Expose
     public Priority priority;
 
-    @ManyToOne
-    @JoinColumn(name = "surprise_par")
     @Expose
-    private User surpriseBy;
+    public User surpriseBy;
 
-    @Column(length = 100)
     @Expose
     public String image;
 
-    @Column(name = "reserve_le")
-    public LocalDateTime bookedOn;
+    /**
+     * La date de modification dans un format lisible.
+     */
+    private LocalDateTime lastModified;
 
-    /** La date de modification dans un format lisible. */
-    @Column(name = "modification_date")
-    public LocalDateTime lastModified;
-
-    // FIXME : référencer directement la sous réservation -- le mettre dans la nouvelle table booking info
-    @Column(length = 1, name = "a_sous_reservation")
-    public String isSubBooked = "N";
-
-    @ManyToOne
-    @JoinColumn(updatable = false, name = "cree_par")
     public User createdBy;
 
-    @Column(updatable = false, name = "cree_le")
-    @CreationTimestamp
-    private LocalDateTime createdOn;
+    public LocalDateTime createdOn;
 
-    @Column(length = 50)
-    public String status;
+    private String status;
 
-    @OneToMany(mappedBy = "idea")
-    private Set<Question> questions;
+    public Set<Question> questions;
+    public Set<Comment> comments;
+    public Set<IsUpToDate> upToDateRequest;
+    public Set<SousReservation> partialBooking;
 
-    @OneToMany(mappedBy = "idea")
-    private Set<Comment> comments;
+    public Idee(User bookedBy, IdeaGroup group, String isSubBooked, LocalDateTime bookedOn) {
+        // FIXME : référencer directement la sous réservation -- le mettre dans la nouvelle table booking info
+        // => pour isSubBooked
+        this.bookingInformation = BookingInformation.fromAllPossibilities(bookedBy, group, isSubBooked, bookedOn);
+    }
 
-    @OneToMany(mappedBy = "idea")
-    private Set<IsUpToDate> upToDateRequest;
-
-    @OneToMany(mappedBy = "idea")
-    private Set<SousReservation> partialBooking;
+    public Idee(BookingInformation bookingInformation) {
+        this.bookingInformation = bookingInformation;
+    }
 
     // ===========================
     // +++++++++++++++++++++++++++
@@ -90,24 +60,45 @@ public class Idee extends EntityWithText {
     // +++++++++++++++++++++++++++
     // ===========================
 
-    /** La date de modification dans un format lisible. */
-    @Transient
+    /**
+     * La date de modification dans un format lisible.
+     */
     @Expose
     private String modificationDate;
 
-    @Transient
     @Expose
-    private BookingInformation bookingInformation;
+    public BookingInformation bookingInformation;
 
-    @Transient
     @Expose
     public boolean hasBeenDeleted;
 
-    @PostLoad
-    public void postLoad() {
+    /** Miroir de la colonne IDEES.reserve_le (pas stocké dans BookingInformation). */
+    private LocalDateTime bookedOn;
+
+    public LocalDateTime getBookedOn() {
+        return bookedOn;
+    }
+
+    public void setBookedOn(LocalDateTime bookedOn) {
+        this.bookedOn = bookedOn;
+    }
+
+    public void setLastModified(LocalDateTime lastModified) {
+        this.lastModified = lastModified;
         this.modificationDate = MyDateFormatViewer.formatOrElse(lastModified, "-- on ne sait pas --");
-        this.bookingInformation = BookingInformation.fromAllPossibilities(bookedBy, group, isSubBooked, bookedOn);
+    }
+
+    public LocalDateTime getLastModified() {
+        return lastModified;
+    }
+
+    public void setStatus(String status) {
+        this.status = status;
         this.hasBeenDeleted = "DELETED".equals(status);
+    }
+
+    public String getStatus() {
+        return status;
     }
 
     /**
@@ -116,6 +107,12 @@ public class Idee extends EntityWithText {
     public void maskBookingInformation() {
         bookingInformation = null;
     }
+
+    // ===========================
+    // +++++++++++++++++++++++++++
+    // Other fields, non DB stored
+    // +++++++++++++++++++++++++++
+    // ===========================
 
     @Override
     public boolean equals(Object o) {
@@ -149,7 +146,7 @@ public class Idee extends EntityWithText {
      */
     public BookingInformation.BookingType getBookingType() {
         return getBookingInformation().map(BookingInformation::getBookingType)
-                                      .orElse(BookingInformation.BookingType.NONE);
+                .orElse(BookingInformation.BookingType.NONE);
     }
 
     /**
@@ -247,13 +244,6 @@ public class Idee extends EntityWithText {
      */
     public Optional<BookingInformation> getBookingInformation() {
         return Optional.ofNullable(bookingInformation);
-    }
-
-    /**
-     * @return The idea group if any.
-     */
-    public Optional<IdeaGroup> getGroup() {
-        return Optional.ofNullable(group);
     }
 
     /**
@@ -393,7 +383,7 @@ public class Idee extends EntityWithText {
          * @return Builds the idea with the given parameters.
          */
         public Idee build() {
-            Idee idee = new Idee();
+            Idee idee = new Idee(bookingInformation);
             idee.id = id;
             idee.owner = owner;
             idee.setText(text);
@@ -402,7 +392,6 @@ public class Idee extends EntityWithText {
             idee.priority = priority;
             idee.lastModified = lastModified;
             idee.surpriseBy = surpriseBy;
-            idee.bookingInformation = bookingInformation;
             idee.createdBy = createdBy;
             return idee;
         }

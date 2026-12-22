@@ -1,31 +1,38 @@
 package com.mosioj.ideescadeaux.core.model.repositories;
 
 import com.mosioj.ideescadeaux.core.model.entities.Categorie;
-import com.mosioj.ideescadeaux.core.utils.db.HibernateUtil;
+import com.mosioj.ideescadeaux.core.utils.db.JdbcUtil;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public class CategoriesRepository {
 
-    private CategoriesRepository() {
-        // Forbidden
-    }
+    private static final NamedParameterJdbcTemplate jdbc = JdbcUtil.getJdbc();
+    
+    private static final RowMapper<Categorie> MAPPER = (rs, i) ->
+            new Categorie(
+                    rs.getString("nom"),
+                    rs.getString("image"),
+                    rs.getString("alt"),
+                    rs.getString("title")
+            );
 
-    /**
-     * @return The available list of categories.
-     */
     public static List<Categorie> getCategories() {
-        return HibernateUtil.doQueryFetch(s -> s.createQuery("from CATEGORIES", Categorie.class).list());
+        return jdbc.query(
+                "SELECT nom, image, alt, title FROM CATEGORIES ORDER BY nom",
+                MAPPER);
     }
 
-    /**
-     * @return The matching category object if found.
-     */
     public static Optional<Categorie> getCategory(String type) {
-        if (type == null) {
-            return Optional.empty();
-        }
-        return HibernateUtil.doQueryOptional(s -> Optional.ofNullable(s.get(Categorie.class, type)));
+        if (type == null) return Optional.empty();
+        // "type" côté idée = valeur de CATEGORIES.nom
+        return jdbc.query(
+                "SELECT nom, image, alt, title FROM CATEGORIES WHERE nom = :nom",
+                Map.of("nom", type),
+                MAPPER).stream().findFirst();
     }
 }

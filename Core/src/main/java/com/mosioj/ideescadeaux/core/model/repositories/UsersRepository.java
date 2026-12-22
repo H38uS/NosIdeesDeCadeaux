@@ -3,294 +3,214 @@ package com.mosioj.ideescadeaux.core.model.repositories;
 import com.mosioj.ideescadeaux.core.model.entities.User;
 import com.mosioj.ideescadeaux.core.model.entities.UserRole;
 import com.mosioj.ideescadeaux.core.model.repositories.booking.GroupIdeaRepository;
-import com.mosioj.ideescadeaux.core.utils.db.HibernateUtil;
+import com.mosioj.ideescadeaux.core.utils.db.JdbcUtil;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.hibernate.Session;
-import org.hibernate.Transaction;
-import org.hibernate.query.Query;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 
 import java.sql.SQLException;
-import java.text.MessageFormat;
-import java.util.List;
-import java.util.Optional;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.*;
 
-/**
- * Représente la table de personnes.
- *
- * @author Jordan Mosio
- */
 public class UsersRepository {
 
     public static final String TABLE_NAME = "USERS";
     private static final Logger logger = LogManager.getLogger(UsersRepository.class);
+    private static final NamedParameterJdbcTemplate jdbc = JdbcUtil.getJdbc();
+
+    public static final RowMapper<User> USER_MAPPER_LIGHT = (rs, i) -> {
+        User u = new User(rs.getInt("id"),
+                rs.getString("name"),
+                rs.getString("email"),
+                rs.getObject("birthday", LocalDate.class),
+                rs.getString("avatar"));
+        u.setPassword(rs.getString("password"));
+        u.setLastLogin(rs.getObject("last_login", LocalDateTime.class));
+        u.setCreationDate(rs.getObject("creation_date", LocalDateTime.class));
+        u.setUpdatedAt(rs.getObject("updatedAt", LocalDateTime.class));
+        return u;
+    };
+
+    public static final RowMapper<User> USER_MAPPER = (rs, i) -> {
+        User u = USER_MAPPER_LIGHT.mapRow(rs, i);
+        Objects.requireNonNull(u).setRoles(new HashSet<>(loadRoles(u)));
+        return u;
+    };
 
     private UsersRepository() {
-        // Forbidden
     }
 
-    /**
-     * Inserts a new person into the database !
-     *
-     * @param email       The user's email.
-     * @param digestedPwd The obfuscated password.
-     * @param name        The user name.
-     * @return the created user id.
-     */
-    public static int addNewPersonne(final String email, final String digestedPwd, final String name) {
-        return HibernateUtil.doQueryOptional(s -> {
-            Transaction t = s.beginTransaction();
-            final User user = new User(email, name, digestedPwd);
-            Integer userId = (Integer) s.save(user);
-            s.save(new UserRole(user, UserRole.RoleName.ROLE_USER));
-            t.commit();
-            return Optional.of(userId);
-        }).orElse(-1);
+    private static List<UserRole> loadRoles(User user) {
+        return jdbc.query(
+                "SELECT id, role FROM USER_ROLES WHERE email = :email",
+                Map.of("email", user.email),
+                (rs, i) -> {
+                    UserRole r = new UserRole(user, UserRole.RoleName.valueOf(rs.getString("role")));
+                    r.id = rs.getInt("id");
+                    return r;
+                });
     }
 
-    /**
-     * @param email The user's email.
-     * @return The corresponding user, if it exists.
-     */
+    public static int addNewPersonne(String email, String digestedPwd, String name) {
+        return JdbcUtil.doInTransaction(j -> {
+            LocalDateTime now = LocalDateTime.now();
+            KeyHolder kh = new GeneratedKeyHolder();
+            j.update("""
+                            INSERT INTO USERS (email, name, password, avatar, creation_date, updatedAt)
+                            VALUES (:email, :name, :password, 'default.png', :created, :updated)
+                            """,
+                    new MapSqlParameterSource()
+                            .addValue("email", email)
+                            .addValue("name", name)
+                            .addValue("password", digestedPwd)
+                            .addValue("created", now)
+                            .addValue("updated", now),
+                    kh, new String[]{"id"});
+            Number key = kh.getKey();
+            if (key == null) return -1;
+            j.update("INSERT INTO USER_ROLES (email, role) VALUES (:email, :role)",
+                    Map.of("email", email, "role", UserRole.RoleName.ROLE_USER.name()));
+            return key.intValue();
+        });
+    }
+
     public static Optional<User> getUser(String email) {
-        return HibernateUtil.doQueryOptional(s -> getUser(email, s));
+        if (email == null) return Optional.empty();
+        return jdbc.query("SELECT * FROM USERS WHERE email = :email",
+                Map.of("email", email), USER_MAPPER).stream().findFirst();
     }
 
-    /**
-     * @param email   The user's email.
-     * @param session The hibernate session.
-     * @return The corresponding user, if it exists.
-     */
-    public static Optional<User> getUser(String email, Session session) {
-        final String queryTest = "select u " +
-                                 "FROM USERS u " +
-                                 "  left join fetch u.roles " +
-                                 " WHERE u.email = :email ";
-        Query<User> query = session.createQuery(queryTest, User.class)
-                                   .setParameter("email", email);
-        return query.uniqueResultOptional();
-    }
-
-    /**
-     * @param id The user's id.
-     * @return The user corresponding to this ID or null if not found.
-     */
     public static Optional<User> getUser(Integer id) {
-        return HibernateUtil.doQueryOptional(s -> {
-            final String queryTest = "select u " +
-                                     "FROM USERS u " +
-                                     "  left join fetch u.roles " +
-                                     " WHERE u.id = :id ";
-            return s.createQuery(queryTest, User.class).setParameter("id", id).uniqueResultOptional();
-        });
+        if (id == null) return Optional.empty();
+        return jdbc.query("SELECT * FROM USERS WHERE id = :id",
+                Map.of("id", id), USER_MAPPER).stream().findFirst();
     }
 
-    /**
-     * @param nameOrEmail The name or email of the person.
-     * @return All the matching persons.
-     */
     public static List<User> getUserFromNameOrEmail(String nameOrEmail) {
-        return HibernateUtil.doQueryFetch(s -> {
-            final String queryText = "select u " +
-                                     "  from USERS u " +
-                                     "  left join fetch u.roles " +
-                                     " where u.email = :nameOrEmail or u.name = :nameOrEmail";
-            Query<User> query = s.createQuery(queryText, User.class).setParameter("nameOrEmail", nameOrEmail);
-            return query.list();
-        });
+        return jdbc.query("SELECT * FROM USERS WHERE email = :v OR name = :v",
+                Map.of("v", nameOrEmail), USER_MAPPER);
     }
 
-    /**
-     * @return All the ADMIN users in DB.
-     */
     public static List<User> getAllAdmins() {
-        final String queryText = "select u " +
-                                 "  FROM USERS u " +
-                                 "  left join fetch u.roles r " +
-                                 " where r.role = 'ROLE_ADMIN'" +
-                                 " ORDER BY u.creationDate DESC";
-        return HibernateUtil.doQueryFetch(s -> s.createQuery(queryText, User.class).list());
+        return jdbc.query("""
+                SELECT u.* FROM USERS u
+                  INNER JOIN USER_ROLES r ON r.email = u.email
+                 WHERE r.role = 'ROLE_ADMIN'
+                 ORDER BY u.creation_date DESC
+                """, USER_MAPPER);
     }
 
-    /**
-     * @return All the users in DB. Only used for administration
-     */
     public static List<User> getAllUsers() {
-        final String queryText = "select u " +
-                                 "  FROM USERS u " +
-                                 "  left join fetch u.roles " +
-                                 " ORDER BY u.creationDate DESC";
-        return HibernateUtil.doQueryFetch(s -> s.createQuery(queryText, User.class).list());
+        return jdbc.query("SELECT * FROM USERS ORDER BY creation_date DESC", USER_MAPPER);
     }
 
-    /**
-     * Excludes the current user.
-     *
-     * @param pNameToMatch         The name or email.
-     * @param userIdToSkip         The id not to select.
-     * @param selectOnlyNonFriends True to select only non friends.
-     * @param firstRow             The first index.
-     * @param limit                Maximum result size.
-     * @return The list of users.
-     */
-    public static List<User> getUsers(String pNameToMatch,
-                                      int userIdToSkip,
-                                      boolean selectOnlyNonFriends,
-                                      int firstRow,
-                                      int limit) {
-
-        logger.debug(MessageFormat.format("Getting users from search token: ''{0}'' for user {1}.",
-                                          pNameToMatch,
-                                          userIdToSkip));
-
-        final String nameToMatch = HibernateUtil.sanitizeSQLLike(pNameToMatch);
-
-        StringBuilder query = new StringBuilder();
-        query.append("select u ");
-        query.append("  from USERS u ");
-        query.append("  left join fetch u.roles ");
-        query.append(" where (lower(u.name) like :pNameToMatch ESCAPE '!' ");
-        query.append("    or  lower(u.email) like :pNameToMatch ESCAPE '!' ) ");
-        query.append("   and u.id <> :userIdToSkip ");
+    public static List<User> getUsers(String pNameToMatch, int userIdToSkip,
+                                      boolean selectOnlyNonFriends, int firstRow, int limit) {
+        logger.debug("Getting users from search token: ''{}'' for user {}.", pNameToMatch, userIdToSkip);
+        String nameToMatch = JdbcUtil.sanitizeSQLLike(pNameToMatch);
+        StringBuilder sql = new StringBuilder("""
+                SELECT u.* FROM USERS u
+                 WHERE (LOWER(u.name) LIKE :name ESCAPE '!'
+                     OR LOWER(u.email) LIKE :name ESCAPE '!')
+                   AND u.id <> :skip
+                """);
         if (selectOnlyNonFriends) {
-            query.append("   and not exists ( ");
-            query.append(" select 1 from USER_RELATIONS  ");
-            query.append("  where first_user = :userIdToSkip ");
-            query.append("    and second_user = u.id ");
-            query.append("   ) ");
+            sql.append("""
+                       AND NOT EXISTS (
+                         SELECT 1 FROM USER_RELATIONS
+                          WHERE first_user = :skip AND second_user = u.id
+                       )
+                    """);
         }
-        query.append(" order by u.name, u.email, u.id ");
-
-        return HibernateUtil.doQueryFetch(s -> s.createQuery(query.toString(), User.class)
-                                                .setParameter("pNameToMatch", nameToMatch)
-                                                .setParameter("userIdToSkip", userIdToSkip)
-                                                .setFirstResult(firstRow)
-                                                .setMaxResults(limit)
-                                                .list());
+        sql.append(" ORDER BY u.name, u.email, u.id LIMIT :limit OFFSET :offset");
+        return jdbc.query(sql.toString(),
+                new MapSqlParameterSource()
+                        .addValue("name", nameToMatch)
+                        .addValue("skip", userIdToSkip)
+                        .addValue("limit", limit)
+                        .addValue("offset", firstRow),
+                USER_MAPPER);
     }
 
-    /**
-     * Excludes the current user.
-     *
-     * @param nameToMatch          Name or email.
-     * @param userIdToSkip         The id not to select.
-     * @param selectOnlyNonFriends True to select only non friends.
-     * @return The number of users matching this name/email.
-     */
     public static long getTotalUsers(String nameToMatch, int userIdToSkip, boolean selectOnlyNonFriends) {
-
-        final String theNameToMatch = HibernateUtil.sanitizeSQLLike(nameToMatch);
-
-        String queryText = """
-                    select count(*)
-                      from USERS u
-                     where (name  like :name ESCAPE ''!'' or  email like :name ESCAPE ''!'' )
-                       and id <> :id
+        String theName = JdbcUtil.sanitizeSQLLike(nameToMatch);
+        String sql = """
+                SELECT COUNT(*) FROM USERS u
+                 WHERE (u.name LIKE :name ESCAPE '!' OR u.email LIKE :name ESCAPE '!')
+                   AND u.id <> :id
                 """;
         if (selectOnlyNonFriends) {
-            queryText += """
-                       and not exists (
-                         select 1
-                           from USER_RELATIONS
-                          where first_user = :id
-                            and second_user = u.id
+            sql += """
+                       AND NOT EXISTS (
+                         SELECT 1 FROM USER_RELATIONS
+                          WHERE first_user = :id AND second_user = u.id
                        )
                     """;
         }
+        Long c = jdbc.queryForObject(sql, Map.of("name", theName, "id", userIdToSkip), Long.class);
+        return c == null ? 0 : c;
+    }
 
-        final String fullQuery = queryText;
-        return HibernateUtil.doQuerySingle(s -> {
-            Query<Long> query = s.createQuery(fullQuery, Long.class);
-            query.setParameter("name", theNameToMatch);
-            query.setParameter("id", userIdToSkip);
-            return query.getSingleResult();
-        });
+    public static void update(User user) {
+        jdbc.update("""
+                        UPDATE USERS SET
+                          name = :name, password = :password, avatar = :avatar,
+                          birthday = :birthday, last_login = :lastLogin, updatedAt = :updated
+                        WHERE id = :id
+                        """,
+                new MapSqlParameterSource()
+                        .addValue("id", user.id)
+                        .addValue("name", user.name)
+                        .addValue("password", user.getPassword())
+                        .addValue("avatar", user.avatar)
+                        .addValue("birthday", user.getBirthday().orElse(null))
+                        .addValue("lastLogin", user.getLastLoginRaw())
+                        .addValue("updated", LocalDateTime.now()));
     }
 
     public static void deleteUser(User user) throws SQLException {
-        logger.info(MessageFormat.format("Suppression de {0}...", user));
+        logger.info("Suppression de {}...", user);
         final int userId = user.id;
 
-        // Suppression des commentaires
         CommentsRepository.deleteAll(user);
-
-        // Suppression des notifications
         NotificationsRepository.terminator().whereOwner(user).terminates();
-
-        // Suppression des relations parents - enfants
         ParentRelationshipRepository.deleteAllRelationForUser(userId);
-
-        // Suppresion des questions
         QuestionsRepository.deleteAll(user);
-
-        // Suppression des demandes de modifications de mdp
         UserChangePwdRequestRepository.deleteAssociation(userId);
-
-        // Suppression des paramètres utilisateurs
         UserParametersRepository.deleteAllUserParameters(userId);
 
-        // Et !! Suppression de l'utilisateur
-        HibernateUtil.doSomeWork(s -> {
-            // On ne peut pas se baser sur le CASCADE... Il faudrait être sûr que tous les objets soient chargés
-            Transaction t = s.beginTransaction();
-
-            // Suppression des idées
-            // Suppression de l'historique des idées
-            s.createQuery("delete from IDEES where owner = :owner")
-             .setParameter("owner", user)
-             .executeUpdate();
-
-            s.createQuery("update IDEES set reserve = null, reserve_le = null where reserve = :owner")
-                    .setParameter("owner", user)
-                    .executeUpdate();
-
-            // Suppression des relations, des suggestions et des demandes
-            s.createQuery(
-                     "delete from USER_RELATIONS_SUGGESTION where suggested_by = :id or suggested_to = :id or user_id = :id")
-             .setParameter("id", userId)
-             .executeUpdate();
-            s.createQuery("delete from USER_RELATION_REQUESTS where sent_by = :by or sent_to = :to")
-             .setParameter("by", user)
-             .setParameter("to", user)
-             .executeUpdate();
-            s.createQuery("delete from USER_RELATIONS where first_user = :user or second_user = :user")
-             .setParameter("user", user)
-             .executeUpdate();
-
-            // Suppression de toutes les participations aux groupes
-            s.createQuery("delete from IdeaGroupContent where user_id = :user")
-             .setParameter("user", user)
-             .executeUpdate();
-
-            // Suppression des groupes vides
-            GroupIdeaRepository.getAllGroups(s)
-                               .stream()
-                               .filter(g -> g.getShares().isEmpty())
-                               .toList()
-                               .forEach(g -> s.createQuery("Delete from GROUP_IDEA where id = :id")
-                                              .setParameter("id", g.getId())
-                                              .executeUpdate());
-
-            // Les roles
-            s.createQuery("delete from USER_ROLES where email = :email")
-             .setParameter("email", user.email)
-             .executeUpdate();
-            // Et le user !
-            getUser(user.email, s).ifPresent(s::delete);
-            t.commit();
+        JdbcUtil.doInTransaction(() -> {
+            jdbc.update("DELETE FROM IDEES WHERE owner = :id", Map.of("id", userId));
+            jdbc.update("UPDATE IDEES SET reserve = NULL, reserve_le = NULL WHERE reserve = :id",
+                    Map.of("id", userId));
+            jdbc.update("""
+                    DELETE FROM USER_RELATIONS_SUGGESTION
+                     WHERE suggested_by = :id OR suggested_to = :id OR user_id = :id
+                    """, Map.of("id", userId));
+            jdbc.update("""
+                    DELETE FROM USER_RELATION_REQUESTS
+                     WHERE sent_by_user = :id OR sent_to_user = :id
+                    """, Map.of("id", userId));
+            jdbc.update("""
+                    DELETE FROM USER_RELATIONS
+                     WHERE first_user = :id OR second_user = :id
+                    """, Map.of("id", userId));
+            jdbc.update("DELETE FROM GROUP_IDEA_CONTENT WHERE user_id = :id", Map.of("id", userId));
+            GroupIdeaRepository.deleteEmptyGroups();
+            jdbc.update("DELETE FROM USER_ROLES WHERE email = :email", Map.of("email", user.email));
+            jdbc.update("DELETE FROM USERS WHERE id = :id", Map.of("id", userId));
         });
     }
 
-    /**
-     * Lorsque l'on vient de se connecter.
-     *
-     * @param email The user's email.
-     */
-    public static void touch(String email) throws SQLException {
+    public static void touch(String email) {
         getUser(email).ifPresent(u -> {
             u.touchLastLogin();
-            HibernateUtil.update(u);
+            update(u);
         });
     }
-
 }

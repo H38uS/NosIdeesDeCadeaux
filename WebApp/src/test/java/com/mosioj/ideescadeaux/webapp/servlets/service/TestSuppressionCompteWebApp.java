@@ -83,7 +83,7 @@ public class TestSuppressionCompteWebApp extends AbstractTestServletWebApp {
         UserRelationsRepository.addAssociation(user, firefox);
         Idee idea = IdeesRepository.saveTheIdea(new Idee.IdeaBuilder().withText("aa").withOwner(firefox));
         IdeesRepository.reserver(idea, user);
-        assertNotNull(idea.bookedBy);
+        assertEquals(user, idea.getBookers().get(0));
 
         // When
         bindPostRequestParam(ServiceSuppressionCompte.USER_ID_PARAM, String.format("%d", userId));
@@ -94,7 +94,7 @@ public class TestSuppressionCompteWebApp extends AbstractTestServletWebApp {
         // Then
         assertTrue(resp.isOK());
         assertEquals(0, ds.selectCountStar("select count(*) from USERS where id = ?", userId));
-        assertNull(IdeesRepository.getIdea(idea.getId()).orElseThrow(SQLException::new).bookedBy);
+        assertTrue(IdeesRepository.getIdea(idea.getId()).orElseThrow(SQLException::new).getBookers().isEmpty());
         IdeesRepository.trueRemove(idea);
     }
 

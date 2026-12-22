@@ -37,7 +37,7 @@ public class ServiceReserverTest extends AbstractTestServletWebApp {
     @Test
     public void testReservationSurprise() throws SQLException {
 
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(friendOfFirefox)
                                                     .withText("reservation")
@@ -57,7 +57,7 @@ public class ServiceReserverTest extends AbstractTestServletWebApp {
     @Test
     public void bookingShouldRemoveUnbookNotification() throws SQLException {
 
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(friendOfFirefox)
                                                     .withText("reservation")

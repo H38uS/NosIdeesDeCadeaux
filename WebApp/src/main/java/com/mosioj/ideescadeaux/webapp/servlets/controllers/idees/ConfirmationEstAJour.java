@@ -34,7 +34,7 @@ public class ConfirmationEstAJour extends IdeesCadeauxGetServlet<IdeaModificatio
 
         Idee idea = policy.getIdea();
         IdeesRepository.touch(idea);
-        IsUpToDateQuestionsRepository.deleteAssociations(idea);
+        IsUpToDateQuestionsRepository.removeAll(idea);
 
         // Gets all previous notifications asking if this idea is up to date
         final Set<Notification> asked = NotificationsRepository.fetcher()

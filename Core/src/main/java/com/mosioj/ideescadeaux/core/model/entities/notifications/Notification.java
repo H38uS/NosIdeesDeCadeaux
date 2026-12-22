@@ -8,63 +8,40 @@ import com.mosioj.ideescadeaux.core.utils.date.MyDateFormatViewer;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.lang3.builder.EqualsBuilder;
 import org.apache.commons.lang3.builder.HashCodeBuilder;
-import org.hibernate.annotations.CreationTimestamp;
 
-import javax.persistence.*;
 import java.time.LocalDateTime;
 import java.util.Optional;
 
-@Entity(name = "NOTIFICATIONS")
 public class Notification {
 
     /** The notification's unique identifier. */
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
     public int id;
 
     /** The notification type, useful for database insertion. Cannot be null. */
-    @Column(length = 50)
-    @Enumerated(EnumType.STRING)
     private NType type;
 
     /** The notification's owner. */
-    @ManyToOne
-    @JoinColumn(name = "owner")
     private User owner;
 
     // Paramètres
 
     /** The optional user parameter for this notification. */
-    @ManyToOne
-    @JoinColumn(name = "user_id_param")
     private User userParameter;
 
     /** The optional idea parameter for this notification. */
-    @ManyToOne
-    @JoinColumn(name = "idea_id_param")
     private Idee ideaParameter;
 
     /** The optional group parameter for this notification. */
-    @ManyToOne
-    @JoinColumn(name = "group_id_param")
     private IdeaGroup groupParameter;
 
     /** The optional creation date for this notification. */
-    @Column(updatable = false, name = "creation_date")
-    @CreationTimestamp
-    private LocalDateTime creationTime;
+    public LocalDateTime creationTime;
 
     /** Whether this notification is read or not (Y = unread, N = read) */
-    @Column(length = 1, name = "is_unread")
     public String isUnread = "N";
 
     /** When it was read, or null */
-    @Column(name = "read_on")
     public LocalDateTime readOn;
-
-    public Notification() {
-        // For Hibernate
-    }
 
     /**
      * Default constructor for insertion.

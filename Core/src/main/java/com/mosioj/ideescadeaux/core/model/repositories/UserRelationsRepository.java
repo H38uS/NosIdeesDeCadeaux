@@ -1,319 +1,244 @@
 package com.mosioj.ideescadeaux.core.model.repositories;
 
-import com.mosioj.ideescadeaux.core.model.entities.Relation;
 import com.mosioj.ideescadeaux.core.model.entities.User;
-import com.mosioj.ideescadeaux.core.utils.db.HibernateUtil;
+import com.mosioj.ideescadeaux.core.utils.db.JdbcUtil;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.hibernate.Transaction;
-import org.hibernate.query.Query;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
-import java.text.MessageFormat;
-import java.util.HashSet;
-import java.util.LinkedHashSet;
-import java.util.Set;
+import java.sql.ResultSet;
+import java.time.LocalDateTime;
+import java.util.*;
 import java.util.stream.Collectors;
 
 public class UserRelationsRepository {
 
     private static final Logger logger = LogManager.getLogger(UserRelationsRepository.class);
+    private static final NamedParameterJdbcTemplate jdbc = JdbcUtil.getJdbc();
 
-    private UserRelationsRepository() {
-        // Forbidden
+    private UserRelationsRepository() {}
+
+    private static User mapUser(ResultSet rs) throws java.sql.SQLException {
+        User u = new User(rs.getInt("u_id"),
+                rs.getString("u_name"),
+                rs.getString("u_email"),
+                rs.getObject("u_" + "birthday", java.time.LocalDate.class),
+                rs.getString("u_avatar"));
+        u.setPassword(rs.getString("u_" + "password"));
+        u.setLastLogin(rs.getObject("u_" + "last_login", LocalDateTime.class));
+        u.setCreationDate(rs.getObject("u_" + "creation_date", LocalDateTime.class));
+        u.setUpdatedAt(rs.getObject("u_" + "updatedAt", LocalDateTime.class));
+        return u;
     }
 
-    /**
-     * @param user        The user.
-     * @param inNbDaysMax The number of days to select the birthday.
-     * @return The list of users with birthday coming (less than 30 days).
-     */
+    private static final String USER_COLS = """
+            u.id AS u_id, u.email AS u_email, u.name AS u_name, u.avatar AS u_avatar,
+            u.password AS u_password, u.birthday AS u_birthday, u.last_login AS u_last_login,
+            u.creation_date AS u_creation_date, u.updatedAt AS u_updatedAt
+            """;
+
     public static Set<User> getCloseBirthday(User user, int inNbDaysMax) {
         return getAllUsersInRelation(user).stream()
-                                          .filter(u -> u.nbDaysBeforeBirthday <= inNbDaysMax)
-                                          .collect(Collectors.toSet());
+                .filter(u -> u.nbDaysBeforeBirthday <= inNbDaysMax)
+                .collect(Collectors.toSet());
     }
 
-    /**
-     * @param inNbDays Number of days before the birthday.
-     * @return The list of users with birthday coming (less than 30 days).
-     */
     public static Set<User> getBirthday(int inNbDays) {
-        return UsersRepository.getAllUsers()
-                              .stream()
-                              .filter(u -> u.nbDaysBeforeBirthday == inNbDays)
-                              .collect(Collectors.toSet());
+        return UsersRepository.getAllUsers().stream()
+                .filter(u -> u.nbDaysBeforeBirthday == inNbDays)
+                .collect(Collectors.toSet());
     }
 
-    /**
-     * @param first  One user id.
-     * @param second Another user id.
-     * @return True if and only if the two guys are friends. False for the owner.
-     */
     public static boolean associationExists(User first, User second) {
-        final String query = "select 1 from USER_RELATIONS where first_user = ?1 and second_user = ?2";
-        return HibernateUtil.doesReturnRows(query, first, second);
+        Long c = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM USER_RELATIONS
+                 WHERE first_user = :a AND second_user = :b
+                """, Map.of("a", first.id, "b", second.id), Long.class);
+        return c != null && c > 0;
     }
 
-    /**
-     * Creates a new friendship.
-     *
-     * @param userThatSendTheRequest    The user that is asking to be friend.
-     * @param userThatReceiveTheRequest The user that is asked to be friend.
-     */
     public static void addAssociation(User userThatSendTheRequest, User userThatReceiveTheRequest) {
-        HibernateUtil.doSomeWork(s -> {
-            Transaction t = s.beginTransaction();
-            s.save(new Relation(userThatSendTheRequest, userThatReceiveTheRequest));
-            s.save(new Relation(userThatReceiveTheRequest, userThatSendTheRequest));
-            t.commit();
+        LocalDateTime now = LocalDateTime.now();
+        JdbcUtil.doInTransaction(() -> {
+            jdbc.update("""
+                    INSERT INTO USER_RELATIONS (first_user, second_user, relation_date)
+                    VALUES (:a, :b, :d)
+                    """, new MapSqlParameterSource()
+                    .addValue("a", userThatSendTheRequest.id)
+                    .addValue("b", userThatReceiveTheRequest.id)
+                    .addValue("d", now));
+            jdbc.update("""
+                    INSERT INTO USER_RELATIONS (first_user, second_user, relation_date)
+                    VALUES (:a, :b, :d)
+                    """, new MapSqlParameterSource()
+                    .addValue("a", userThatReceiveTheRequest.id)
+                    .addValue("b", userThatSendTheRequest.id)
+                    .addValue("d", now));
         });
     }
 
-    /**
-     * Drops a friendship.
-     *
-     * @param firstUser  One user id.
-     * @param secondUser Another user id.
-     */
     public static void deleteAssociation(User firstUser, User secondUser) {
-        HibernateUtil.doSomeWork(s -> {
-            Transaction t = s.beginTransaction();
-            final String queryString =
-                    "delete from USER_RELATIONS " +
-                    " where (first_user = :first and second_user = :second) " +
-                    "    or (first_user = :second and second_user = :first)";
-            s.createQuery(queryString)
-             .setParameter("first", firstUser)
-             .setParameter("second", secondUser)
-             .executeUpdate();
-            t.commit();
-        });
+        jdbc.update("""
+                DELETE FROM USER_RELATIONS
+                 WHERE (first_user = :a AND second_user = :b)
+                    OR (first_user = :b AND second_user = :a)
+                """, Map.of("a", firstUser.id, "b", secondUser.id));
     }
 
-    /**
-     * @param length The length of the token to match.
-     * @return The query String to catch errors.
-     */
-    private static String prepareErrorQuery(int length) {
-        final StringBuilder one_error_query = new StringBuilder(
-                " select u " +
-                "   from USERS u, USER_RELATIONS r " +
-                "  where u.id = r.first" +
-                "    and r.second = ?0" +
-                "    and ( ");
+    public static Set<User> getAllUsersInRelation(User user) {
+        return getAllUsersInRelation(user, StringUtils.EMPTY, -1, -1);
+    }
 
-        int paramIndex = 1;
-        for (int i = 0; i < length; i++) {
-            if (i > 0) {
-                one_error_query.append(" or ");
-            }
-            one_error_query.append("    lower(name)  like ?").append(paramIndex++).append(" ESCAPE '!' ");
-            one_error_query.append(" or lower(email) like ?").append(paramIndex++).append(" ESCAPE '!' ");
+    public static Set<User> getAllUsersInRelation(User user, String nameOrEmail, int firstRow, int limit) {
+        boolean filter = !StringUtils.isBlank(nameOrEmail);
+        StringBuilder sql = new StringBuilder("""
+                SELECT %s
+                  FROM USER_RELATIONS r
+                  INNER JOIN USERS u ON u.id = r.first_user
+                 WHERE r.second_user = :id
+                """.formatted(USER_COLS));
+        MapSqlParameterSource params = new MapSqlParameterSource("id", user.id);
+        if (filter) {
+            sql.append("""
+                 AND (LOWER(u.name) LIKE :q ESCAPE '!' OR LOWER(u.email) LIKE :q ESCAPE '!')
+                """);
+            params.addValue("q", JdbcUtil.sanitizeSQLLike(nameOrEmail));
         }
-        one_error_query.append(
-                "              ) " +
-                "  order by u.name, u.email, u.id ");
-        return one_error_query.toString();
+        sql.append(" ORDER BY u.name, u.email, u.id ");
+        if (limit > 0) {
+            sql.append(" LIMIT :limit OFFSET :offset ");
+            params.addValue("limit", limit);
+            params.addValue("offset", Math.max(firstRow, 0));
+        }
+        return new LinkedHashSet<>(jdbc.query(sql.toString(), params, (rs, i) -> mapUser(rs)));
+    }
+
+    public static int getAllUsersInRelationCount(User user, String nameOrEmail) {
+        boolean filter = !StringUtils.isBlank(nameOrEmail);
+        StringBuilder sql = new StringBuilder("""
+                SELECT COUNT(*)
+                  FROM USER_RELATIONS r
+                  INNER JOIN USERS u ON u.id = r.first_user
+                 WHERE r.second_user = :id
+                """);
+        MapSqlParameterSource params = new MapSqlParameterSource("id", user.id);
+        if (filter) {
+            sql.append("""
+                 AND (LOWER(u.name) LIKE :q ESCAPE '!' OR LOWER(u.email) LIKE :q ESCAPE '!')
+                """);
+            params.addValue("q", JdbcUtil.sanitizeSQLLike(nameOrEmail));
+        }
+        Long c = jdbc.queryForObject(sql.toString(), params, Long.class);
+        return c == null ? 0 : c.intValue();
     }
 
     /**
-     * @param user            The user.
-     * @param userNameOrEmail The user or email to look for. Allow one character mistake.
-     * @param firstRow        The first row to fetch.
-     * @param limit           Maximum number of results.
-     * @return The list of users.
+     * Recherche avec 0 / 1 / 2 erreurs de frappe (comme l'ancien HQL).
      */
     public static Set<User> getAllUsersInRelationWithPossibleTypo(User user,
                                                                   String userNameOrEmail,
                                                                   int firstRow,
                                                                   int limit) {
-
-        final String sanitizedToken = HibernateUtil.sanitizeSQLLike(userNameOrEmail);
+        final String sanitizedToken = JdbcUtil.sanitizeSQLLike(userNameOrEmail);
         int length = sanitizedToken.length() - StringUtils.countMatches(sanitizedToken, "!") - 2;
 
-        // Exact matches
-        final String exact_query =
-                " select u " +
-                "   from USERS u, USER_RELATIONS r " +
-                "  where u.id = r.first" +
-                "    and r.second = :user " +
-                "    and (lower(name)  like :nameOrEmail ESCAPE '!' " +
-                "         or " +
-                "         lower(email) like :nameOrEmail ESCAPE '!')" +
-                "  order by u.name, u.email, u.id ";
+        // match exact
+        Set<User> result = new LinkedHashSet<>(getAllUsersInRelation(user, userNameOrEmail, firstRow, limit));
 
-        LinkedHashSet<User> result = new LinkedHashSet<>(HibernateUtil.doQueryFetch(s -> {
-
-            Query<User> query = s.createQuery(exact_query, User.class);
-            query.setParameter("user", user);
-            query.setParameter("nameOrEmail", sanitizedToken);
-
-            query.setFirstResult(firstRow);
-            query.setMaxResults(limit);
-            return query.list();
-        }));
-
-        // une erreur de typo dans la recherche
+        // 1 erreur
         if (length > 0) {
-            final String one_error_query = prepareErrorQuery(length);
-            result.addAll(HibernateUtil.doQueryFetch(s -> {
-                Query<User> query = s.createQuery(one_error_query, User.class);
-                Object[] parameters = new Object[2 * length];
-                for (int i = 1; i < sanitizedToken.length() - 1; i++) {
-                    if ('!' == sanitizedToken.charAt(i)) {
-                        continue;
-                    }
-                    String toBeSearched = MessageFormat.format("{0}_{1}",
-                                                               sanitizedToken.substring(0, i),
-                                                               sanitizedToken.substring(i + 1));
-                    parameters[2 * (i - 1)] = toBeSearched; // for names
-                    parameters[2 * (i - 1) + 1] = toBeSearched; // for emails
-                }
-                query.setParameter(0, user);
-                for (int i = 0; i < parameters.length; i++) {
-                    query.setParameter(i + 1, parameters[i]);
-                }
-                query.setFirstResult(firstRow);
-                query.setMaxResults(limit);
-                return query.list();
-            }));
+            result.addAll(queryWithTypos(user, sanitizedToken, 1, firstRow, limit));
         }
-
-        // deux erreurs de typo dans la recherche
+        // 2 erreurs
         if (length > 1) {
-            final String two_errors_query = prepareErrorQuery(length);
-            result.addAll(HibernateUtil.doQueryFetch(s -> {
-                Query<User> query = s.createQuery(two_errors_query, User.class);
-                Object[] parameters = new Object[2 * length];
-                for (int i = 1; i < sanitizedToken.length() - 2; i++) {
-                    if ('!' == sanitizedToken.charAt(i) || '!' == sanitizedToken.charAt(i + 1)) {
-                        continue;
-                    }
-                    String toBeSearched = MessageFormat.format("{0}__{1}",
-                                                               sanitizedToken.substring(0, i),
-                                                               sanitizedToken.substring(i + 2));
-                    parameters[2 * (i - 1)] = toBeSearched; // for names
-                    parameters[2 * (i - 1) + 1] = toBeSearched; // for emails
-                }
-                query.setParameter(0, user);
-                for (int i = 0; i < parameters.length; i++) {
-                    query.setParameter(i + 1, parameters[i]);
-                }
-                query.setFirstResult(firstRow);
-                query.setMaxResults(limit);
-                return query.list();
-            }));
+            result.addAll(queryWithTypos(user, sanitizedToken, 2, firstRow, limit));
         }
-        return new LinkedHashSet<>(result);
+        return result;
+    }
+
+    private static List<User> queryWithTypos(User user, String sanitizedToken, int nbErrors, int firstRow, int limit) {
+        List<String> patterns = new ArrayList<>();
+        if (nbErrors == 1) {
+            for (int i = 1; i < sanitizedToken.length() - 1; i++) {
+                if (sanitizedToken.charAt(i) == '!') continue;
+                patterns.add(sanitizedToken.substring(0, i) + "_" + sanitizedToken.substring(i + 1));
+            }
+        } else {
+            for (int i = 1; i < sanitizedToken.length() - 2; i++) {
+                if (sanitizedToken.charAt(i) == '!' || sanitizedToken.charAt(i + 1) == '!') continue;
+                patterns.add(sanitizedToken.substring(0, i) + "__" + sanitizedToken.substring(i + 2));
+            }
+        }
+        if (patterns.isEmpty()) return List.of();
+
+        StringBuilder sql = new StringBuilder("""
+                SELECT DISTINCT %s
+                  FROM USER_RELATIONS r
+                  INNER JOIN USERS u ON u.id = r.first_user
+                 WHERE r.second_user = :id AND (
+                """.formatted(USER_COLS));
+        MapSqlParameterSource params = new MapSqlParameterSource("id", user.id);
+        for (int i = 0; i < patterns.size(); i++) {
+            if (i > 0) sql.append(" OR ");
+            String pName = "p" + i;
+            String pEmail = "e" + i;
+            sql.append("(LOWER(u.name) LIKE :").append(pName).append(" ESCAPE '!'")
+                    .append(" OR LOWER(u.email) LIKE :").append(pEmail).append(" ESCAPE '!')");
+            params.addValue(pName, patterns.get(i));
+            params.addValue(pEmail, patterns.get(i));
+        }
+        sql.append(") ORDER BY u.name, u.email, u.id ");
+        if (limit > 0) {
+            sql.append(" LIMIT :limit OFFSET :offset ");
+            params.addValue("limit", limit);
+            params.addValue("offset", Math.max(firstRow, 0));
+        }
+        return jdbc.query(sql.toString(), params, (rs, i) -> mapUser(rs));
     }
 
     /**
-     * @param suggestedBy     The user id that suggests the relation.
-     * @param suggestedTo     The user id that receives the suggestion.
-     * @param userNameOrEmail The token.
-     * @param firstRow        Index of the first row.
-     * @param limit           Maximal size of the result.
-     * @return All users matching the name/email that are in suggestedBy network, but not in suggestedTo network.
+     * @return All users matching the name/email that are in suggestedBy network,
+     *         but not in suggestedTo network.
      */
     public static Set<User> getAllUsersInRelationNotInOtherNetwork(User suggestedBy,
                                                                    User suggestedTo,
                                                                    String userNameOrEmail,
                                                                    int firstRow,
                                                                    int limit) {
-
         logger.debug(suggestedBy + " / " + suggestedTo + " / " + userNameOrEmail);
 
-        String query = "select u" +
-                       "  from USERS u, USER_RELATIONS r " +
-                       " where u.id = r.second and r.first = :suggestedBy " +
-                       "   and (lower(u.name) like :userNameOrEmail ESCAPE '!' or lower(u.email) like :userNameOrEmail ESCAPE '!') " +
-                       "   and not exists " +
-                       "       ( " +
-                       "          select 1 " +
-                       "            from USER_RELATIONS r2 " +
-                       "            join USERS u2 " +
-                       "              on u2.id = r2.second and r2.first = :suggestedTo " +
-                       "           where (lower(u2.name) like :userNameOrEmail ESCAPE '!' or lower(u2.email) like :userNameOrEmail ESCAPE '!') " +
-                       "             and r.second = r2.second " +
-                       "       ) " +
-                       " order by u.name, u.email, u.id ";
+        final String theUserNameOrEmail = JdbcUtil.sanitizeSQLLike(userNameOrEmail);
 
-        final String theUserNameOrEmail = HibernateUtil.sanitizeSQLLike(userNameOrEmail);
-        return new HashSet<>(HibernateUtil.doQueryFetch(s -> s.createQuery(query, User.class)
-                                                              .setParameter("suggestedBy", suggestedBy)
-                                                              .setParameter("suggestedTo", suggestedTo)
-                                                              .setParameter("userNameOrEmail", theUserNameOrEmail)
-                                                              .setFirstResult(firstRow)
-                                                              .setMaxResults(limit).list()));
-    }
+        // HQL d'origine :
+        //   u.id = r.second AND r.first = :suggestedBy
+        //   NOT EXISTS amis de suggestedTo avec le même second
+        String sql = """
+            SELECT %s
+              FROM USER_RELATIONS r
+              INNER JOIN USERS u ON u.id = r.second_user
+             WHERE r.first_user = :suggestedBy
+               AND (LOWER(u.name) LIKE :q ESCAPE '!' OR LOWER(u.email) LIKE :q ESCAPE '!')
+               AND NOT EXISTS (
+                     SELECT 1
+                       FROM USER_RELATIONS r2
+                       INNER JOIN USERS u2 ON u2.id = r2.second_user
+                      WHERE r2.first_user = :suggestedTo
+                        AND (LOWER(u2.name) LIKE :q ESCAPE '!' OR LOWER(u2.email) LIKE :q ESCAPE '!')
+                        AND r.second_user = r2.second_user
+                   )
+             ORDER BY u.name, u.email, u.id
+             LIMIT :limit OFFSET :offset
+            """.formatted(USER_COLS);
 
-    /**
-     * @param user        The user.
-     * @param nameOrEmail The token.
-     * @param firstRow    The first row to fetch.
-     * @param limit       The maximum number of row to fetch.
-     * @return The number of users belonging to userId network and matching name/email
-     */
-    public static Set<User> getAllUsersInRelation(User user, String nameOrEmail, int firstRow, int limit) {
-
-        final boolean shouldFilterWithNameOrEmail = !StringUtils.isBlank(nameOrEmail);
-        StringBuilder queryText = new StringBuilder(
-                "select u " +
-                "  from USERS u, USER_RELATIONS r" +
-                " where u.id = r.first " +
-                "   and r.second = :id ");
-        if (shouldFilterWithNameOrEmail) {
-            queryText.append("and (lower(u.name) like :nameOrEmail ESCAPE '!' " +
-                             " or lower(u.email) like :nameOrEmail ESCAPE '!') ");
-        }
-        queryText.append("order by u.name, u.email, u.id");
-        return new LinkedHashSet<>(HibernateUtil.doQueryFetch(s -> {
-            Query<User> query = s.createQuery(queryText.toString(), User.class).setParameter("id", user);
-            if (shouldFilterWithNameOrEmail) {
-                query.setParameter("nameOrEmail", HibernateUtil.sanitizeSQLLike(nameOrEmail));
-            }
-            if (firstRow > -1) {
-                query.setFirstResult(firstRow);
-            }
-            if (limit > 0) {
-                query.setMaxResults(limit);
-            }
-            return query.list();
-        }));
-    }
-
-    /**
-     * @param user The user.
-     * @return All user friends, without him.
-     */
-    public static Set<User> getAllUsersInRelation(User user) {
-        // Shortcut
-        return getAllUsersInRelation(user, StringUtils.EMPTY, -1, -1);
-    }
-
-    /**
-     * @param user        The user.
-     * @param nameOrEmail The token.
-     * @return The number of users belonging to userId network and matching name/email
-     */
-    public static int getAllUsersInRelationCount(User user, String nameOrEmail) {
-        final boolean shouldFilterWithNameOrEmail = !StringUtils.isBlank(nameOrEmail);
-        StringBuilder queryText = new StringBuilder(
-                "select count(*) " +
-                "  from USER_RELATIONS urr " +
-                "  left join USERS u1 on u1.id = urr.first " +
-                " where urr.second = :id");
-        if (shouldFilterWithNameOrEmail) {
-            queryText.append("and (lower(u1.name) like :nameOrEmail ESCAPE '!' " +
-                             " or lower(u1.email) like :nameOrEmail ESCAPE '!')");
-        }
-        return HibernateUtil.doQuerySingle(s -> {
-            Query<Long> query = s.createQuery(queryText.toString(), Long.class).setParameter("id", user);
-            if (shouldFilterWithNameOrEmail) {
-                query.setParameter("nameOrEmail", HibernateUtil.sanitizeSQLLike(nameOrEmail));
-            }
-            return query.uniqueResult().intValue();
-        });
+        return new HashSet<>(jdbc.query(sql,
+                new MapSqlParameterSource()
+                        .addValue("suggestedBy", suggestedBy.id)
+                        .addValue("suggestedTo", suggestedTo.id)
+                        .addValue("q", theUserNameOrEmail)
+                        .addValue("limit", limit)
+                        .addValue("offset", firstRow),
+                (rs, i) -> mapUser(rs)));
     }
 }

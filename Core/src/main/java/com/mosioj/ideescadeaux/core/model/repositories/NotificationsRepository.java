@@ -1,532 +1,526 @@
 package com.mosioj.ideescadeaux.core.model.repositories;
 
-import com.mosioj.ideescadeaux.core.model.entities.IdeaGroup;
-import com.mosioj.ideescadeaux.core.model.entities.User;
-import com.mosioj.ideescadeaux.core.model.entities.UserParameter;
+import com.mosioj.ideescadeaux.core.model.entities.*;
 import com.mosioj.ideescadeaux.core.model.entities.notifications.NType;
 import com.mosioj.ideescadeaux.core.model.entities.notifications.Notification;
 import com.mosioj.ideescadeaux.core.model.entities.notifications.NotificationActivation;
 import com.mosioj.ideescadeaux.core.model.entities.text.Idee;
+import com.mosioj.ideescadeaux.core.model.repositories.booking.GroupIdeaContentRepository;
 import com.mosioj.ideescadeaux.core.utils.EmailSender;
-import com.mosioj.ideescadeaux.core.utils.db.HibernateUtil;
+import com.mosioj.ideescadeaux.core.utils.db.JdbcUtil;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
-import org.hibernate.query.Query;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.support.GeneratedKeyHolder;
+import org.springframework.jdbc.support.KeyHolder;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
-import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
+import java.sql.ResultSet;
 import java.sql.SQLException;
-import java.text.MessageFormat;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.regex.Matcher;
 
 public class NotificationsRepository {
 
-    /** Class logger. */
     private static final Logger logger = LogManager.getLogger(NotificationsRepository.class);
 
-    /** Specific type for administration notification. */
     public static final String NOTIF_TYPE_ADMIN_ERROR = "ADMIN_ERROR";
-
-    /** Specific type for administration notification. */
     public static final String NOTIF_TYPE_NEW_INSCRIPTION = "NEW_INSCRIPTION";
 
-    /** The properties used by this repository. */
+    private static final NamedParameterJdbcTemplate jdbc = JdbcUtil.getJdbc();
     private static final Properties notificationProperties = new Properties();
 
-    /**
-     * Send the notification by email.
-     *
-     * @param notification The notification.
-     */
+    private NotificationsRepository() {}
+
+    // -------------------------------------------------------------------------
+    // SELECT avec jointures (1 requête, pas de getUser/getIdea par notif)
+    // -------------------------------------------------------------------------
+
+    private static final String SELECT_NOTIFICATION = """
+            SELECT
+              n.id, n.type, n.is_unread, n.read_on, n.creation_date,
+              n.owner, n.user_id_param, n.idea_id_param, n.group_id_param,
+
+              o.id AS o_id, o.name AS o_name, o.email AS o_email, o.avatar AS o_avatar,
+              o.birthday AS o_birthday,
+
+              up.id AS up_id, up.name AS up_name, up.email AS up_email, up.avatar AS up_avatar,
+              up.birthday AS up_birthday,
+
+              i.id AS i_id, i.text AS i_text, i.status AS i_status,
+              io.id AS io_id, io.name AS io_name, io.email AS io_email, io.avatar AS io_avatar,
+
+              g.id AS g_id, g.needed_price AS g_needed_price
+            FROM NOTIFICATIONS n
+            LEFT JOIN USERS o ON o.id = n.owner
+            LEFT JOIN USERS up ON up.id = n.user_id_param
+            LEFT JOIN IDEES i ON i.id = n.idea_id_param
+            LEFT JOIN USERS io ON io.id = i.owner
+            LEFT JOIN GROUP_IDEA g ON g.id = n.group_id_param
+            """;
+
+    private static User mapUser(ResultSet rs, String prefix) throws SQLException {
+        Integer id = rs.getObject(prefix + "id", Integer.class);
+        if (id == null) {
+            return null;
+        }
+        return new User(
+                id,
+                rs.getString(prefix + "name"),
+                rs.getString(prefix + "email"),
+                rs.getObject(prefix + "birthday", LocalDate.class),
+                rs.getString(prefix + "avatar")
+        );
+    }
+
+    private static User mapUserNoBirthday(ResultSet rs) throws SQLException {
+        Integer id = rs.getObject("io_" + "id", Integer.class);
+        if (id == null) {
+            return null;
+        }
+        return new User(
+                id,
+                rs.getString("io_" + "name"),
+                rs.getString("io_" + "email"),
+                rs.getString("io_" + "avatar")
+        );
+    }
+
+    private static Notification mapNotification(ResultSet rs) throws SQLException {
+        Notification n = new Notification(NType.valueOf(rs.getString("type")));
+        n.setId(rs.getInt("id"));
+        n.isUnread = rs.getString("is_unread");
+        n.readOn = rs.getObject("read_on", LocalDateTime.class);
+        // creationTime private : set via reflection-free path if setter exists
+        setCreationTime(n, rs.getObject("creation_date", LocalDateTime.class));
+
+        n.setOwner(mapUser(rs, "o_"));
+
+        User userParam = mapUser(rs, "up_");
+        if (userParam != null) {
+            n.setUserParameter(userParam);
+        }
+
+        Integer ideaId = rs.getObject("i_id", Integer.class);
+        if (ideaId != null) {
+            Idee idea = new Idee(BookingInformation.noBooking());
+            idea.id = ideaId;
+            idea.setText(rs.getString("i_text"));
+            idea.setStatus(rs.getString("i_status"));
+            idea.owner = mapUserNoBirthday(rs);
+            n.setIdeaParameter(idea);
+        }
+
+        Integer groupId = rs.getObject("g_id", Integer.class);
+        if (groupId != null) {
+            n.setGroupParameter(new IdeaGroup(groupId, rs.getDouble("g_needed_price")));
+        }
+
+        return n;
+    }
+
+    private static void setCreationTime(Notification n, LocalDateTime creationTime) {
+        if (creationTime == null) {
+            return;
+        }
+        try {
+            var f = Notification.class.getDeclaredField("creationTime");
+            f.setAccessible(true);
+            f.set(n, creationTime);
+        } catch (ReflectiveOperationException ignored) {
+            // si tu exposes setCreationTime / champ public, préférer ça
+        }
+    }
+
+    private static List<Notification> queryNotifications(String whereAndOrder, MapSqlParameterSource params) {
+        List<Notification> list = jdbc.query(
+                SELECT_NOTIFICATION + whereAndOrder,
+                params,
+                (rs, i) -> mapNotification(rs));
+        attachGroupShares(list);
+        return list;
+    }
+
+    private static void attachGroupShares(List<Notification> notifications) {
+        Map<Integer, IdeaGroup> groups = new LinkedHashMap<>();
+        for (Notification n : notifications) {
+            n.getGroupParameter().ifPresent(g -> groups.putIfAbsent(g.id, g));
+        }
+        Map<Integer, Set<IdeaGroupContent>> all = GroupIdeaContentRepository.getContentOf(groups.keySet());
+        groups.forEach((id, g) -> g.setShares(all.getOrDefault(id, Set.of())));
+    }
+
+    // -------------------------------------------------------------------------
+    // Email + activation SITE / EMAIL / EMAIL_SITE / NONE
+    // -------------------------------------------------------------------------
+
     public static void sendEmail(Notification notification) {
         final String start = "<a href=\"" + notificationProperties.get("urlTillProtectedPublic");
         String text = notification.getText()
-                                  .replaceAll("<a href=\"protected/", start + "protected/")
-                                  .replaceAll("<a href=\"public/", start + "public/");
-        String body = notificationProperties.get("mail_template").toString().replaceAll("\\$\\$text\\$\\$", text);
-        EmailSender.sendEmail(notification.getOwner().getEmail(),
-                              "Nos idées de cadeaux - Nouvelle notification !",
-                              body);
+                .replaceAll("<a href=\"protected/", start + "protected/")
+                .replaceAll("<a href=\"public/", start + "public/");
+        String body = notificationProperties.get("mail_template").toString()
+                .replaceAll("\\$\\$text\\$\\$", text);
+        EmailSender.sendEmail(
+                notification.getOwner().getEmail(),
+                "Nos idées de cadeaux - Nouvelle notification !",
+                body);
     }
 
     /**
-     * Save and send a notification.
-     *
-     * @param notification The notification.
+     * Sauvegarde (site) et/ou envoie (email) selon la préférence utilisateur.
+     * Préférence : USER_PARAMETERS.parameter_name = NType.name(),
+     *              parameter_value = NotificationActivation (défaut EMAIL_SITE).
      */
     public static Notification add(Notification notification) {
-
         logger.info("Creating notification {} for user {}. Parameters: user={}, idea={}, group={}.",
-                    notification.getType(),
-                    notification.getOwner(),
-                    notification.getUserParameter(),
-                    notification.getIdeaParameter(),
-                    notification.getGroupParameter());
+                notification.getType(),
+                notification.getOwner(),
+                notification.getUserParameter(),
+                notification.getIdeaParameter(),
+                notification.getGroupParameter());
         try {
-            NotificationActivation activation = getActivationType(notification.getOwner().getId(), notification);
+            NotificationActivation activation =
+                    getActivationType(notification.getOwner(), notification);
 
-            // Insertion en base
-            if (activation == NotificationActivation.SITE || activation == NotificationActivation.EMAIL_SITE) {
-                HibernateUtil.saveit(notification);
+            if (activation == NotificationActivation.SITE
+                    || activation == NotificationActivation.EMAIL_SITE) {
+                persist(notification);
             }
 
-            // Envoie de la notification par email si besoin
-            if (activation == NotificationActivation.EMAIL || activation == NotificationActivation.EMAIL_SITE) {
+            if (activation == NotificationActivation.EMAIL
+                    || activation == NotificationActivation.EMAIL_SITE) {
                 sendEmail(notification);
             }
-        } catch (SQLException e) {
+        } catch (Exception e) {
             logger.warn("Exception while trying to add a notification.", e);
         }
-
         return notification;
     }
 
     /**
-     * @param userId The user id.
-     * @param notif  The notification.
-     * @return The activation type. Default is EMAIL_SITE.
+     * Utilise parameter_value (EMAIL_SITE, SITE, …).
+     * L’ancien code lisait parameter_name (bug → toujours défaut).
      */
-    private static NotificationActivation getActivationType(int userId,
-                                                            Notification notif) throws SQLException {
+    private static NotificationActivation getActivationType(User user, Notification notif) {
         try {
-            final String value = UserParametersRepository.getParameter(userId, notif.getType().name())
-                                                         .map(UserParameter::getParameterName)
-                                                         .orElse("EMAIL_SITE");
+            final String value = UserParametersRepository
+                    .getParameter(user, notif.getType().name())
+                    .map(UserParameter::getParameterValue)
+                    .orElse("EMAIL_SITE");
             return NotificationActivation.valueOf(value);
         } catch (IllegalArgumentException e) {
             return NotificationActivation.EMAIL_SITE;
         }
     }
 
-    // -----------------------------------------------------------------------
-    // --------------------          DROP METHOD          --------------------
-    // -----------------------------------------------------------------------
+    private static void persist(Notification n) {
+        LocalDateTime now = LocalDateTime.now();
+        if (n.isUnread == null) {
+            n.isUnread = "N"; // comportement historique de l’entité
+        }
+        KeyHolder kh = new GeneratedKeyHolder();
+        jdbc.update("""
+                INSERT INTO NOTIFICATIONS
+                  (type, owner, user_id_param, idea_id_param, group_id_param, creation_date, is_unread)
+                VALUES
+                  (:type, :owner, :userParam, :ideaParam, :groupParam, :created, :unread)
+                """,
+                new MapSqlParameterSource()
+                        .addValue("type", n.getType().name())
+                        .addValue("owner", n.getOwner().id)
+                        .addValue("userParam", n.getUserParameter().map(u -> u.id).orElse(null))
+                        .addValue("ideaParam", n.getIdeaParameter().map(Idee::getId).orElse(null))
+                        .addValue("groupParam", n.getGroupParameter().map(g -> g.id).orElse(null))
+                        .addValue("created", now)
+                        .addValue("unread", n.isUnread),
+                kh, new String[]{"id"});
+        if (kh.getKey() != null) {
+            n.setId(kh.getKey().intValue());
+        }
+        setCreationTime(n, now);
+    }
 
-    /**
-     * Delete the corresponding notification if found, based on the identifier.
-     *
-     * @param notification The notification to delete.
-     */
+    // -------------------------------------------------------------------------
+    // Drop
+    // -------------------------------------------------------------------------
+
     public static void remove(Notification notification) {
         logger.info("Suppression de la notification {}", notification.id);
         terminator().whereId(notification.getId()).terminates();
     }
 
-    /**
-     * @return A new terminator builder.
-     */
     public static NotificationTerminator terminator() {
         return new NotificationTerminator();
     }
 
     public static class NotificationTerminator {
 
-        /** The internal query. */
-        StringBuilder query = new StringBuilder("delete from NOTIFICATIONS where 1 = 1 ");
+        private final StringBuilder where = new StringBuilder(" WHERE 1 = 1 ");
+        private final MapSqlParameterSource params = new MapSqlParameterSource();
+        private int idx;
 
-        /** Parameters list */
-        List<Object> parameters = new ArrayList<>();
+        private String next(String base) {
+            idx++;
+            return base + idx;
+        }
 
-        /**
-         * Adds an identifier filter.
-         *
-         * @param id The notification identifier.
-         * @return The builder instance.
-         */
         public NotificationTerminator whereId(int id) {
-            parameters.add(id);
-            query.append(" and id = ?").append(parameters.size()).append(" ");
+            String k = next("id");
+            where.append(" AND id = :").append(k).append(" ");
+            params.addValue(k, id);
             return this;
         }
 
-        /**
-         * Adds a filter on the notification's owner.
-         *
-         * @param owner The notification owner.
-         * @return The builder instance.
-         */
         public NotificationTerminator whereOwner(User owner) {
-            parameters.add(owner);
-            query.append(" and owner = ?").append(parameters.size()).append(" ");
+            String k = next("owner");
+            where.append(" AND owner = :").append(k).append(" ");
+            params.addValue(k, owner.id);
             return this;
         }
 
-        /**
-         * Adds a filter on the notification's type.
-         *
-         * @param types The notification types.
-         * @return The builder instance.
-         */
         public NotificationTerminator whereType(NType... types) {
-            List<NType> typesList = Arrays.asList(types);
-            query.append(" and type in (");
-            for (int i = 0; i < typesList.size(); i++) {
-                query.append("?").append(parameters.size() + i + 1).append(",");
+            if (types == null || types.length == 0) {
+                return this;
             }
-            query.deleteCharAt(query.length() - 1);
-            query.append(")");
-            parameters.addAll(typesList);
+            List<String> names = Arrays.stream(types).map(Enum::name).toList();
+            String k = next("types");
+            where.append(" AND type IN (:").append(k).append(") ");
+            params.addValue(k, names);
             return this;
         }
 
-        /**
-         * Adds a filter on the notification's user parameter.
-         *
-         * @param user The notification's user parameter.
-         * @return The builder instance.
-         */
         public NotificationTerminator whereUser(User user) {
-            parameters.add(user.getId());
-            query.append(" and user_id_param = ?").append(parameters.size()).append(" ");
+            String k = next("user");
+            where.append(" AND user_id_param = :").append(k).append(" ");
+            params.addValue(k, user.id);
             return this;
         }
 
-        /**
-         * Adds a filter on the notification's idea parameter.
-         *
-         * @param idea The notification's idea parameter.
-         * @return The builder instance.
-         */
         public NotificationTerminator whereIdea(Idee idea) {
-            parameters.add(idea.getId());
-            query.append(" and idea_id_param = ?").append(parameters.size()).append(" ");
+            String k = next("idea");
+            where.append(" AND idea_id_param = :").append(k).append(" ");
+            params.addValue(k, idea.getId());
             return this;
         }
 
-        /**
-         * Adds a filter on the notification's group idea parameter.
-         *
-         * @param group The notification's group idea parameter.
-         * @return The builder instance.
-         */
         public NotificationTerminator whereGroupIdea(IdeaGroup group) {
-            parameters.add(group.getId());
-            query.append(" and group_id_param = ?").append(parameters.size()).append(" ");
+            String k = next("group");
+            where.append(" AND group_id_param = :").append(k).append(" ");
+            params.addValue(k, group.id);
             return this;
         }
 
-        /**
-         * Runs the query built so far.
-         */
         public void terminates() {
-            int nb = HibernateUtil.doSomeExecutionWork(s -> {
-                Query<?> sqlQuery = s.createQuery(query.toString());
-                HibernateUtil.bindParameters(sqlQuery, parameters.toArray());
-                return sqlQuery.executeUpdate();
-            });
-            logger.debug("{} notifications deleted using {}, and {}.", nb, parameters, query);
+            int nb = jdbc.update("DELETE FROM NOTIFICATIONS " + where, params);
+            logger.debug("{} notifications deleted using {} / {}", nb, where, params);
         }
     }
 
-    // -------------------------------------------------------------------
-    // --------------------          FETCHER          --------------------
-    // -------------------------------------------------------------------
+    // -------------------------------------------------------------------------
+    // Fetcher
+    // -------------------------------------------------------------------------
 
-    /**
-     * @param user The user.
-     * @return The number of notification this user has.
-     */
     public static int getUserNotificationCountWithChildren(User user) {
-        final String queryText = """
-                select count(*)
-                  from (
-                        select 1
-                          from NOTIFICATIONS
-                         where owner = :owner
-                         union all
-                        select 1
-                          from NOTIFICATIONS n
-                          left join PARENT_RELATIONSHIP p on n.owner = child_id
-                         where p.parent_id = :owner
-                        ) c
-                """;
-        // FIXME revenir avec un Long.class quand PARENT_RELATIONSHIP est une entité hibernate
-        final Optional<Integer> count = HibernateUtil.<Object>doQueryOptional(s -> s.createNativeQuery(queryText)
-                                                                                    .setParameter("owner", user.getId())
-                                                                                    .uniqueResultOptional())
-                                                     .map(res -> {
-                                                         if (res instanceof BigInteger)
-                                                             return ((BigInteger) res).intValue();
-                                                         return (Integer) res;
-                                                     });
-        return count.orElse(0);
+        Long c = jdbc.queryForObject("""
+                SELECT COUNT(*) FROM (
+                  SELECT 1 FROM NOTIFICATIONS WHERE owner = :owner
+                  UNION ALL
+                  SELECT 1
+                    FROM NOTIFICATIONS n
+                    INNER JOIN PARENT_RELATIONSHIP p ON n.owner = p.child_id
+                   WHERE p.parent_id = :owner
+                ) c
+                """, Map.of("owner", user.id), Long.class);
+        return c == null ? 0 : c.intValue();
     }
 
-    /**
-     * @return A new fetcher builder.
-     */
     public static NotificationFetcher fetcher() {
         return new NotificationFetcher();
     }
 
     public static class NotificationFetcher {
 
-        final String query = """
-                select  n
-                  from NOTIFICATIONS n
-                  left join fetch n.owner
-                  left join fetch n.userParameter
-                  left join fetch n.ideaParameter
-                  left join fetch n.groupParameter g
-                  left join fetch g.ideaGroupContents contents
-                  left join fetch contents.user
-                """;
+        private final StringBuilder whereClause = new StringBuilder(" WHERE 1 = 1 ");
+        private final MapSqlParameterSource params = new MapSqlParameterSource();
+        private int idx;
 
-        /** The internal query. */
-        StringBuilder whereClause = new StringBuilder(" where 1 = 1 ");
+        private String next(String base) {
+            idx++;
+            return base + idx;
+        }
 
-        /** Parameters list */
-        List<Object> parameters = new ArrayList<>();
-
-        /**
-         * Adds an identifier filter.
-         *
-         * @param id The notification identifier.
-         * @return The builder instance.
-         */
         public NotificationFetcher whereId(int id) {
-            parameters.add(id);
-            whereClause.append(" and n.id = ?").append(parameters.size()).append(" ");
+            String k = next("id");
+            whereClause.append(" AND n.id = :").append(k).append(" ");
+            params.addValue(k, id);
             return this;
         }
 
-        /**
-         * Adds a filter on the notification's owner.
-         *
-         * @param owner The notification owner.
-         * @return The builder instance.
-         */
         public NotificationFetcher whereOwner(User owner) {
-            parameters.add(owner);
-            whereClause.append(" and n.owner = ?").append(parameters.size()).append(" ");
+            String k = next("owner");
+            whereClause.append(" AND n.owner = :").append(k).append(" ");
+            params.addValue(k, owner.id);
             return this;
         }
 
-        /**
-         * Adds a filter on the notification's type.
-         *
-         * @param type The notification type.
-         * @return The builder instance.
-         */
         public NotificationFetcher whereType(NType type) {
-            parameters.add(type);
-            whereClause.append(" and n.type = ?").append(parameters.size()).append(" ");
+            String k = next("type");
+            whereClause.append(" AND n.type = :").append(k).append(" ");
+            params.addValue(k, type.name());
             return this;
         }
 
-        /**
-         * Adds a filter on the notification's user parameter.
-         *
-         * @param user The notification's user parameter.
-         * @return The builder instance.
-         */
         public NotificationFetcher whereUser(User user) {
-            parameters.add(user);
-            whereClause.append(" and n.userParameter = ?").append(parameters.size()).append(" ");
+            String k = next("user");
+            whereClause.append(" AND n.user_id_param = :").append(k).append(" ");
+            params.addValue(k, user.id);
             return this;
         }
 
-        /**
-         * Adds a filter on the notification's idea parameter.
-         *
-         * @param idea The notification's idea parameter.
-         * @return The builder instance.
-         */
         public NotificationFetcher whereIdea(Idee idea) {
-            parameters.add(idea);
-            whereClause.append(" and n.ideaParameter = ?").append(parameters.size()).append(" ");
+            String k = next("idea");
+            whereClause.append(" AND n.idea_id_param = :").append(k).append(" ");
+            params.addValue(k, idea.getId());
             return this;
         }
 
-        /**
-         * Adds a filter on the notification's group idea parameter.
-         *
-         * @param group The notification's group idea parameter.
-         */
+        /** Signature historique : void (utilisable en method reference ifPresent). */
         public void whereGroupIdea(IdeaGroup group) {
-            parameters.add(group);
-            whereClause.append(" and n.groupParameter = ?").append(parameters.size()).append(" ");
+            String k = next("group");
+            whereClause.append(" AND n.group_id_param = :").append(k).append(" ");
+            params.addValue(k, group.id);
         }
 
-        /**
-         * Adds a filter on whether this notification was read or not.
-         *
-         * @param isRead True to filter on the ones that were read, false for unread.
-         * @return The builder instance.
-         */
         public NotificationFetcher whereRead(boolean isRead) {
-            parameters.add(isRead ? "N" : "Y");
-            whereClause.append(" and n.isUnread = ?").append(parameters.size()).append(" ");
+            String k = next("unread");
+            // is_unread = 'N' → lue ; 'Y' → non lue
+            whereClause.append(" AND n.is_unread = :").append(k).append(" ");
+            params.addValue(k, isRead ? "N" : "Y");
             return this;
         }
 
-        /**
-         * @return True if the filter selection returns at least one row.
-         */
         public boolean hasAny() {
-            final String fullQuery = "select n from NOTIFICATIONS n " + whereClause.toString();
-            return HibernateUtil.doesReturnRows(fullQuery, parameters.toArray());
+            Long c = jdbc.queryForObject(
+                    "SELECT COUNT(*) FROM NOTIFICATIONS n " + whereClause,
+                    params,
+                    Long.class);
+            return c != null && c > 0;
         }
 
-        /**
-         * @return The notification list based on previous criteria.
-         */
         public Set<Notification> fetch() {
-            final String fullQuery = query + whereClause.toString();
-            logger.trace("[Perf] fetch. Query: {}. Parameters: {}", fullQuery, parameters);
-            List<Notification> notifications = HibernateUtil.doQueryFetch(s -> {
-                Query<Notification> sqlQuery = s.createQuery(fullQuery, Notification.class);
-                HibernateUtil.bindParameters(sqlQuery, parameters.toArray());
-                return sqlQuery.list();
-            });
+            final String fullQuery = SELECT_NOTIFICATION + whereClause
+                    + " ORDER BY n.creation_date DESC, n.id DESC";
+            logger.trace("[Perf] fetch. Query: {}. Parameters: {}", fullQuery, params);
+            List<Notification> notifications = queryNotifications(
+                    whereClause + " ORDER BY n.creation_date DESC, n.id DESC",
+                    params);
             logger.trace("[Perf] Execution completed! Building the result...");
             return new LinkedHashSet<>(notifications);
         }
     }
 
-    /**
-     * @param notification The notification.
-     * @return The list of corresponding notifications, if any.
-     */
+    // -------------------------------------------------------------------------
+    // Helpers de lecture
+    // -------------------------------------------------------------------------
+
     public static Set<Notification> findNotificationsMatching(Notification notification) {
-        NotificationFetcher fetcher = fetcher().whereOwner(notification.getOwner())
-                                               .whereType(notification.getType());
+        NotificationFetcher fetcher = fetcher()
+                .whereOwner(notification.getOwner())
+                .whereType(notification.getType());
         notification.getUserParameter().ifPresent(fetcher::whereUser);
         notification.getIdeaParameter().ifPresent(fetcher::whereIdea);
         notification.getGroupParameter().ifPresent(fetcher::whereGroupIdea);
         return fetcher.fetch();
     }
 
-    /**
-     * @param owner The notification owner.
-     * @return All notifications for this user.
-     */
     public static Set<Notification> getUserNotifications(User owner, NType type) {
         return fetcher().whereOwner(owner).whereType(type).fetch();
     }
 
-    /**
-     * @param user The user.
-     * @return All read notifications of this user.
-     */
     public static Set<Notification> getUserReadNotifications(User user) {
         return fetcher().whereOwner(user).whereRead(true).fetch();
     }
 
-    /**
-     * @param user The user.
-     * @return All unread notifications of this user.
-     */
     public static Set<Notification> getUserUnReadNotifications(User user) {
         return fetcher().whereOwner(user).whereRead(false).fetch();
     }
 
-    /**
-     * @param notificationId The notification id.
-     * @return The notification corresponding to this id.
-     */
     public static Optional<Notification> getNotification(int notificationId) {
         return fetcher().whereId(notificationId).fetch().stream().findFirst();
     }
 
-    // -------------------------------------------------------------------------------
-    // --------------------          ADMIN Notifications          --------------------
-    // -------------------------------------------------------------------------------
+    // -------------------------------------------------------------------------
+    // Admin
+    // -------------------------------------------------------------------------
 
-    /**
-     * Manually sends a new notification to the ADMIN.
-     *
-     * @param type    The notification type.
-     * @param message The message.
-     */
     private static void sendAdminNotification(String type, String message) {
-
-        // Insert a DB notification
         logger.info("Envoie d'une notification admin de type {}...", type);
-
-        // Send emails to the ADMIN
-        String messageTemplate = notificationProperties.get("mail_template").toString();
-        String body = messageTemplate.replaceAll("\\$\\$text\\$\\$", Matcher.quoteReplacement(message));
-        UsersRepository.getAllAdmins()
-                       .stream()
-                       .map(User::getEmail)
-                       .forEach(email -> EmailSender.sendEmail(email,
-                                                               "Nos idées de cadeaux - Admin notification...",
-                                                               body));
+        Object template = notificationProperties.get("mail_template");
+        if (template == null) {
+            logger.error("mail_template missing in notif.properties");
+            return;
+        }
+        String body = template.toString()
+                .replaceAll("\\$\\$text\\$\\$", Matcher.quoteReplacement(message));
+        UsersRepository.getAllAdmins().stream()
+                .map(User::getEmail)
+                .forEach(email -> EmailSender.sendEmail(
+                        email,
+                        "Nos idées de cadeaux - Admin notification...",
+                        body));
     }
 
-    /**
-     * Send a notification to the admin that a new person has signed in.
-     *
-     * @param message The message.
-     */
     public static void notifyAboutANewInscription(String message) {
-        logger.info(MessageFormat.format("New person notification ! Message: {0}", message));
+        logger.info("New person notification ! Message: {}", message);
         sendAdminNotification(NOTIF_TYPE_NEW_INSCRIPTION, message);
     }
 
-    /**
-     * Send a notification to the admin that an error has occurred.
-     *
-     * @param message The message.
-     */
     public static void notifyAboutAnError(String message) {
         sendAdminNotification(NOTIF_TYPE_ADMIN_ERROR, message);
     }
 
-    /**
-     * Logs an exception notifications to Admins.
-     *
-     * @param thisOne   The current connected user.
-     * @param exception The exception thrown.
-     */
     public static void logError(User thisOne, Exception exception) {
-
         StringBuilder notifText = new StringBuilder();
-        notifText.append("L'erreur suivante est survenue: ").append(exception.getMessage()).append("<br/>");
+        notifText.append("L'erreur suivante est survenue: ")
+                .append(exception.getMessage()).append("<br/>");
         if (thisOne != null) {
-            notifText.append("Email de l'utilisateur connecté: ").append(thisOne.getEmail()).append("<br/>");
+            notifText.append("Email de l'utilisateur connecté: ")
+                    .append(thisOne.getEmail()).append("<br/>");
         } else {
             notifText.append("Aucun utilisateur connecté.<br/>");
         }
-
         notifText.append("Stacktrace:<br/><br/>");
         for (StackTraceElement line : exception.getStackTrace()) {
-            notifText.append(line);
-            notifText.append("<br/>");
+            notifText.append(line).append("<br/>");
         }
-
         notifyAboutAnError(notifText.toString());
     }
 
     // -------------------------------------------------------------------------
-    // --------------------          Read / Unread          --------------------
+    // Read / Unread
     // -------------------------------------------------------------------------
 
-    /**
-     * Set the notification as read.
-     *
-     * @param notif The notification.
-     */
     public static void setRead(Notification notif) {
         notif.isUnread = "N";
         notif.readOn = LocalDateTime.now();
-        HibernateUtil.update(notif);
+        jdbc.update("""
+                UPDATE NOTIFICATIONS SET is_unread = 'N', read_on = :readOn WHERE id = :id
+                """, Map.of("readOn", notif.readOn, "id", notif.id));
     }
 
-    /**
-     * Set the notification as unread.
-     *
-     * @param notif The notification.
-     */
     public static void setUnread(Notification notif) {
         notif.isUnread = "Y";
-        HibernateUtil.update(notif);
+        jdbc.update("""
+                UPDATE NOTIFICATIONS SET is_unread = 'Y', read_on = NULL WHERE id = :id
+                """, Map.of("id", notif.id));
+        notif.readOn = null;
     }
 
     static {

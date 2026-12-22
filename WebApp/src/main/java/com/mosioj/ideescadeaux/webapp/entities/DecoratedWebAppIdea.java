@@ -39,9 +39,9 @@ public class DecoratedWebAppIdea {
         final boolean isOwnerByConnectedUser = connectedUser.equals(idee.getOwner());
 
         this.idee = idee;
-        hasComment = !isOwnerByConnectedUser && idee.getComments().size() > 0;
-        hasQuestion = idee.getQuestions().size() > 0;
-        hasAskedIfUpToDate = idee.getUpToDateRequest().size() > 0;
+        hasComment = !isOwnerByConnectedUser && !idee.getComments().isEmpty();
+        hasQuestion = !idee.getQuestions().isEmpty();
+        hasAskedIfUpToDate = !idee.getUpToDateRequest().isEmpty();
 
         // calcul de la display class
         displayClass = computeDisplayClass(connectedUser);
@@ -90,7 +90,7 @@ public class DecoratedWebAppIdea {
 
         // Classe lors d'une sous-réservation par au moins une personne
         if (bookingInfo.getBookingType() == BookingInformation.BookingType.PARTIAL) {
-            return SousReservationRepository.getSousReservation(idee)
+            return SousReservationRepository.getSousReservations(idee)
                                             .stream()
                                             .map(SousReservation::getUser)
                                             .filter(connectedUser::equals)

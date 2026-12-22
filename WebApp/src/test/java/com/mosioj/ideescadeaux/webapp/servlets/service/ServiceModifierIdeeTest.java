@@ -5,7 +5,6 @@ import com.mosioj.ideescadeaux.core.model.entities.notifications.NType;
 import com.mosioj.ideescadeaux.core.model.entities.notifications.Notification;
 import com.mosioj.ideescadeaux.core.model.entities.text.Idee;
 import com.mosioj.ideescadeaux.core.model.repositories.*;
-import com.mosioj.ideescadeaux.core.utils.db.HibernateUtil;
 import com.mosioj.ideescadeaux.webapp.servlets.AbstractTestServletWebApp;
 import com.mosioj.ideescadeaux.webapp.servlets.StringServiceResponse;
 import com.mosioj.ideescadeaux.webapp.servlets.controllers.idees.modification.ModifyIdea;
@@ -103,8 +102,8 @@ public class ServiceModifierIdeeTest extends AbstractTestServletWebApp {
         assertNotEquals(newText, idee.getText());
 
         Notification notifId = IS_IDEA_UP_TO_DATE.with(friendOfFirefox, idee).sendItTo(firefox);
-        IsUpToDateQuestionsRepository.addAssociation(idee, friendOfFirefox);
-        assertTrue(IsUpToDateQuestionsRepository.associationExists(idee, friendOfFirefox));
+        IsUpToDateQuestionsRepository.add(friendOfFirefox, idee);
+        assertTrue(IsUpToDateQuestionsRepository.exists(friendOfFirefox, idee));
         Notification addByFriend = IDEA_ADDED_BY_FRIEND.with(moiAutre, idee).sendItTo(firefox);
         assertNotifDoesExists(notifId);
         assertNotifDoesExists(addByFriend);
@@ -122,7 +121,7 @@ public class ServiceModifierIdeeTest extends AbstractTestServletWebApp {
         assertEquals(newText, idee.getText());
         assertNotifDoesNotExists(notifId);
         assertNotifDoesNotExists(addByFriend);
-        assertFalse(IsUpToDateQuestionsRepository.associationExists(idee, friendOfFirefox));
+        assertFalse(IsUpToDateQuestionsRepository.exists(friendOfFirefox, idee));
     }
 
     @Test
@@ -130,7 +129,7 @@ public class ServiceModifierIdeeTest extends AbstractTestServletWebApp {
 
         // Given the users birthday is in 4 days...
         firefox.setBirthday(LocalDate.now().plusDays(4));
-        HibernateUtil.update(firefox);
+        UsersRepository.update(firefox);
 
         // ... and the friend has no notifications yet, and notification activated
         NotificationsRepository.terminator().whereOwner(friendOfFirefox).terminates();
@@ -177,8 +176,8 @@ public class ServiceModifierIdeeTest extends AbstractTestServletWebApp {
     public void testModifyingOurIdeaChangesTheModificationDate() throws SQLException, IOException, InterruptedException {
         // Given
         Idee idee = IdeesRepository.saveTheIdea(new Idee.IdeaBuilder().withOwner(firefox).withText("something"));
-        assertNotNull(idee.lastModified);
-        LocalDateTime previous = idee.lastModified;
+        assertNotNull(idee.getLastModified());
+        LocalDateTime previous = idee.getLastModified();
         Thread.sleep(1000);
 
         // When
@@ -190,7 +189,7 @@ public class ServiceModifierIdeeTest extends AbstractTestServletWebApp {
         assertTrue(resp.isOK());
         idee = IdeesRepository.getIdea(idee.getId()).orElseThrow(SQLException::new);
         IdeesRepository.trueRemove(idee);
-        assertTrue(previous + " is not before " + idee.lastModified, previous.isBefore(idee.lastModified));
+        assertTrue(previous + " is not before " + idee.getLastModified(), previous.isBefore(idee.getLastModified()));
     }
 
     @Test

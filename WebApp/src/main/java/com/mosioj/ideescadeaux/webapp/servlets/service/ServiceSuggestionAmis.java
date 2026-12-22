@@ -1,12 +1,10 @@
 package com.mosioj.ideescadeaux.webapp.servlets.service;
 
-import com.mosioj.ideescadeaux.core.model.entities.RelationRequest;
 import com.mosioj.ideescadeaux.core.model.entities.RelationSuggestion;
 import com.mosioj.ideescadeaux.core.model.repositories.UserRelationRequestsRepository;
 import com.mosioj.ideescadeaux.core.model.repositories.UserRelationsRepository;
 import com.mosioj.ideescadeaux.core.model.repositories.UserRelationsSuggestionRepository;
 import com.mosioj.ideescadeaux.core.model.repositories.UsersRepository;
-import com.mosioj.ideescadeaux.core.utils.db.HibernateUtil;
 import com.mosioj.ideescadeaux.webapp.servlets.rootservlet.ServiceGetAndPost;
 import com.mosioj.ideescadeaux.webapp.servlets.securitypolicy.generic.AllAccessToPostAndGet;
 import com.mosioj.ideescadeaux.webapp.servlets.service.response.ServiceResponse;
@@ -76,7 +74,7 @@ public class ServiceSuggestionAmis extends ServiceGetAndPost<AllAccessToPostAndG
                          return;
                      }
                      // On ajoute l'association
-                     HibernateUtil.saveit(new RelationRequest(thisOne, u));
+                     UserRelationRequestsRepository.insertRequest(thisOne, u);
                      logger.info("Envoie d'une demande de {} à {}.", thisOne, u);
                  });
 

@@ -23,7 +23,7 @@ public class TestEstCeAJourWebApp extends AbstractTestServletWebApp {
     @Test
     public void test() throws SQLException {
 
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(friendOfFirefox)
                                                     .withText("reservation")
@@ -47,7 +47,7 @@ public class TestEstCeAJourWebApp extends AbstractTestServletWebApp {
     @Test
     public void testSurprise() throws SQLException {
 
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(friendOfFirefox)
                                                     .withText("reservation")
@@ -75,7 +75,7 @@ public class TestEstCeAJourWebApp extends AbstractTestServletWebApp {
     @Test
     public void testTriggeringItTwiceIsNotAllowed() throws SQLException {
 
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(friendOfFirefox)
                                                     .withText("reservation")

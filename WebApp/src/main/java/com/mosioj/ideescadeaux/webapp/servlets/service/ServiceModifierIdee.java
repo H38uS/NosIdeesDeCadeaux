@@ -3,11 +3,7 @@ package com.mosioj.ideescadeaux.webapp.servlets.service;
 import com.mosioj.ideescadeaux.core.model.entities.notifications.NType;
 import com.mosioj.ideescadeaux.core.model.entities.notifications.Notification;
 import com.mosioj.ideescadeaux.core.model.entities.text.Idee;
-import com.mosioj.ideescadeaux.core.model.repositories.CategoriesRepository;
-import com.mosioj.ideescadeaux.core.model.repositories.IsUpToDateQuestionsRepository;
-import com.mosioj.ideescadeaux.core.model.repositories.NotificationsRepository;
-import com.mosioj.ideescadeaux.core.model.repositories.PrioritiesRepository;
-import com.mosioj.ideescadeaux.core.utils.db.HibernateUtil;
+import com.mosioj.ideescadeaux.core.model.repositories.*;
 import com.mosioj.ideescadeaux.webapp.servlets.logichelpers.IdeaLogic;
 import com.mosioj.ideescadeaux.webapp.servlets.rootservlet.ServicePost;
 import com.mosioj.ideescadeaux.webapp.servlets.securitypolicy.IdeaModification;
@@ -94,14 +90,14 @@ public class ServiceModifierIdee extends ServicePost<IdeaModification> {
                     idea.priority = null;
                 }
                 idea.image = image;
-                idea.lastModified = LocalDateTime.now();
-                HibernateUtil.update(idea);
+                idea.setLastModified(LocalDateTime.now());
+                IdeesRepository.updateIdeaContent(idea);
 
                 // Ajout de notification aux amis si l'anniversaire approche
                 IdeaLogic.addModificationNotification(thisOne, policy.getIdea(), false);
 
                 // Suppression des demandes si y'en avait
-                IsUpToDateQuestionsRepository.deleteAssociations(idea);
+                IsUpToDateQuestionsRepository.removeAll(idea);
 
                 // Mise à jour des demandes de confirmations si à jour
                 final Notification confirmationUpToDate = CONFIRMED_UP_TO_DATE.with(thisOne, idea);

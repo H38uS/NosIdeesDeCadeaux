@@ -43,7 +43,7 @@ public class ServiceAjouterParent extends ServicePost<AllAccessToPostAndGet> {
                 resp = ServiceResponse.ko("Vous ne pouvez pas vous ajouter vous-même...", thisOne);
             } else if (ParentRelationshipRepository.noRelationExists(parentId, userId)) {
                 logger.debug(MessageFormat.format("Ajout du parent: {0}.", parentId));
-                ParentRelationshipRepository.addProcuration(parentId, userId);
+                ParentRelationshipRepository.addParentRelationship(parentId, userId);
                 resp = ServiceResponse.ok(UsersRepository.getUser(parentId)
                                                          .orElseThrow(SQLException::new)
                                                          .getName(), thisOne);

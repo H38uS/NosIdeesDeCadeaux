@@ -84,7 +84,7 @@ public class ServiceQuestions extends ServiceGetAndPost<CanAskReplyToQuestions> 
         toBeNotified.addAll(idea.getBookers());
 
         // Notifying at least all people in the thread
-        toBeNotified.addAll(QuestionsRepository.getUserListOnQuestion(idea));
+        toBeNotified.addAll(QuestionsRepository.getQuestionsOn(idea).stream().map(Question::getWrittenBy).toList());
 
         // Faut que le owner soit au courant des questions :)
         toBeNotified.add(idea.owner);
@@ -113,7 +113,7 @@ public class ServiceQuestions extends ServiceGetAndPost<CanAskReplyToQuestions> 
         private final User ideaOwner;
 
         private QuestionWithFlags(Question question, User connectedOne, User ideaOwner) {
-            this.id = question.getId();
+            super(question.getId(), question.getWrittenBy(), question.getIdea(), question.getCreationDate().orElse(null));
             this.htmlText = question.getHtml();
             this.isMyMessage = connectedOne.equals(question.getWrittenBy());
             this.isFromIdeaOwner = ideaOwner.equals(question.getWrittenBy());

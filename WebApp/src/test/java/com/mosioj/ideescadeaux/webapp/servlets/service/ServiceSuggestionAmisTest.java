@@ -38,8 +38,8 @@ public class ServiceSuggestionAmisTest extends AbstractTestServletWebApp {
         UserRelationsRepository.deleteAssociation(firefox, eight);
         UserRelationsSuggestionRepository.removeIfExists(_OWNER_ID_, 7);
         UserRelationsSuggestionRepository.removeIfExists(_OWNER_ID_, 8);
-        UserRelationRequestsRepository.cancelRequest(firefox, seven);
-        UserRelationRequestsRepository.cancelRequest(firefox, eight);
+        UserRelationRequestsRepository.cancel(firefox, seven);
+        UserRelationRequestsRepository.cancel(firefox, eight);
         UserRelationsSuggestionRepository.newSuggestion(theAdmin,
                                                         firefox,
                                                         UsersRepository.getUser(7).orElseThrow(SQLException::new));

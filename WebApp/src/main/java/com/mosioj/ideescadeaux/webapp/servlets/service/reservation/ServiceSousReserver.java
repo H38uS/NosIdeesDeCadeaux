@@ -24,7 +24,7 @@ public class ServiceSousReserver extends ServiceGetAndPost<IdeaInteraction> {
     @Override
     public void serviceGet(HttpServletRequest request, HttpServletResponse response) {
         Idee idea = policy.getIdea();
-        buildResponse(response, ServiceResponse.ok(SousReservationRepository.getSousReservation(idea), thisOne));
+        buildResponse(response, ServiceResponse.ok(SousReservationRepository.getSousReservations(idea), thisOne));
     }
 
     // FIXME : Pouvoir suggérer de sous réserver cette idée
@@ -40,7 +40,7 @@ public class ServiceSousReserver extends ServiceGetAndPost<IdeaInteraction> {
         }
 
         Idee idea = policy.getIdea();
-        if (!IdeesRepository.canBook(idea, thisOne) && !"Y".equals(idea.isSubBooked)) {
+        if (!IdeesRepository.canBook(idea, thisOne)) {
             final String message = "L'idée a déjà été réservée.";
             buildResponse(response, ServiceResponse.ko(message, thisOne));
             return;

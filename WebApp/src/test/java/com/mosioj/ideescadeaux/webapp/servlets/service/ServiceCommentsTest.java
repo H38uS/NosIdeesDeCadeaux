@@ -28,7 +28,7 @@ public class ServiceCommentsTest extends AbstractTestServletWebApp {
     public void testAjouterComment() throws SQLException {
 
         // Given
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(friendOfFirefox)
                                                     .withText("sans comments")
@@ -53,7 +53,7 @@ public class ServiceCommentsTest extends AbstractTestServletWebApp {
     public void testAjouterCommentSurUneSurprise() throws SQLException {
 
         // Given
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(friendOfFirefox)
                                                     .withText("sans comments")
@@ -100,7 +100,7 @@ public class ServiceCommentsTest extends AbstractTestServletWebApp {
     public void testNotificationDeletion() {
 
         // Given
-        Priority p = PrioritiesRepository.getPriority(5).orElse(null);
+        Priority p = PrioritiesRepository.getPriority(3).orElse(null);
         assert p != null;
         Idee idea = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(friendOfFirefox)

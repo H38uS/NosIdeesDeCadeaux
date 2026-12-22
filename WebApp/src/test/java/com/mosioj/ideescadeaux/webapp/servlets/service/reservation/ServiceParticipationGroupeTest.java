@@ -33,7 +33,7 @@ public class ServiceParticipationGroupeTest extends AbstractTestServletWebApp {
     @Test
     public void testRejoindreGroupe() throws SQLException {
 
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(friendOfFirefox)
                                                     .withText("toto")
@@ -58,7 +58,7 @@ public class ServiceParticipationGroupeTest extends AbstractTestServletWebApp {
 
         // On crée un groupe sur une idée
         logger.info("[Perf] Démarrage...");
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(friendOfFirefox)
                                                     .withText("toto")

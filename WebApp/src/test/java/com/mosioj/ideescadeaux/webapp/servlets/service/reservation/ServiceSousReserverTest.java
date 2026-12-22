@@ -3,6 +3,7 @@ package com.mosioj.ideescadeaux.webapp.servlets.service.reservation;
 import com.mosioj.ideescadeaux.core.model.entities.text.Idee;
 import com.mosioj.ideescadeaux.core.model.entities.text.SousReservation;
 import com.mosioj.ideescadeaux.core.model.repositories.IdeesRepository;
+import com.mosioj.ideescadeaux.core.model.repositories.UserRelationsRepository;
 import com.mosioj.ideescadeaux.core.model.repositories.booking.SousReservationRepository;
 import com.mosioj.ideescadeaux.webapp.WebAppTemplateTest;
 import com.mosioj.ideescadeaux.webapp.servlets.AbstractTestServletWebApp;
@@ -25,6 +26,8 @@ public class ServiceSousReserverTest extends AbstractTestServletWebApp {
     public void canSubBookFromTwoUsers() {
 
         // Given
+        assertTrue(UserRelationsRepository.associationExists(friendOfFirefox, firefox));
+        assertTrue(UserRelationsRepository.associationExists(friendOfFirefox, moiAutre));
         Idee idee = IdeesRepository.getIdeasOf(friendOfFirefox).stream().findFirst().orElse(null);
         IdeesRepository.toutDereserver(idee);
         assert idee != null;
@@ -38,7 +41,7 @@ public class ServiceSousReserverTest extends AbstractTestServletWebApp {
 
         // Then
         assertTrue(resp.isOK());
-        List<SousReservation> resa = SousReservationRepository.getSousReservation(idee);
+        List<SousReservation> resa = SousReservationRepository.getSousReservations(idee);
         assertEquals(2, resa.size());
     }
 
@@ -58,7 +61,7 @@ public class ServiceSousReserverTest extends AbstractTestServletWebApp {
 
         // Then
         assertTrue(resp.isOK());
-        List<SousReservation> resa = SousReservationRepository.getSousReservation(idee);
+        List<SousReservation> resa = SousReservationRepository.getSousReservations(idee);
         assertEquals(2, resa.size());
     }
 

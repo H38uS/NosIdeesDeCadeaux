@@ -2,7 +2,6 @@ package com.mosioj.ideescadeaux.tasks;
 
 import com.mosioj.ideescadeaux.core.utils.AppVersion;
 import com.mosioj.ideescadeaux.core.utils.EmailSender;
-import com.mosioj.ideescadeaux.core.utils.db.HibernateUtil;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -20,7 +19,6 @@ public class IdeesCadeauxTask {
             logger.error("Something wrong happened", e);
         } finally {
             EmailSender.shutdown();
-            HibernateUtil.EMF.close();
         }
     }
 

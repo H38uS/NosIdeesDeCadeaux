@@ -58,7 +58,7 @@ public class ServiceJeLaVeuxEncoreTest extends AbstractTestServletWebApp {
         SousReservationRepository.sousReserver(idea, friendOfFirefox, "voilou");
 
         // Vérification que c'est bien réservé en tant que réservation partielle
-        assertTrue(SousReservationRepository.getSousReservation(idea).size() > 0);
+        assertTrue(SousReservationRepository.getSousReservations(idea).size() > 0);
         assertEquals(BookingInformation.BookingType.PARTIAL,
                      IdeesRepository.getIdea(idea.getId())
                                     .map(Idee::getBookingType)
@@ -70,7 +70,7 @@ public class ServiceJeLaVeuxEncoreTest extends AbstractTestServletWebApp {
 
         // Vérification
         assertTrue(resp.isOK());
-        assertTrue(SousReservationRepository.getSousReservation(idea).size() > 0);
+        assertTrue(SousReservationRepository.getSousReservations(idea).size() > 0);
         assertEquals(BookingInformation.BookingType.PARTIAL,
                      IdeesRepository.getIdea(idea.getId())
                                     .map(Idee::getBookingType)

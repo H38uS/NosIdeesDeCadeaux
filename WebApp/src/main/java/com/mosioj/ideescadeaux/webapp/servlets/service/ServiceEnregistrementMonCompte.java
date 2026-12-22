@@ -1,7 +1,7 @@
 package com.mosioj.ideescadeaux.webapp.servlets.service;
 
+import com.mosioj.ideescadeaux.core.model.repositories.UsersRepository;
 import com.mosioj.ideescadeaux.core.utils.date.MyDateFormatViewer;
-import com.mosioj.ideescadeaux.core.utils.db.HibernateUtil;
 import com.mosioj.ideescadeaux.webapp.servlets.logichelpers.CompteInteractions;
 import com.mosioj.ideescadeaux.webapp.servlets.logichelpers.IdeaLogic;
 import com.mosioj.ideescadeaux.webapp.servlets.rootservlet.ServicePost;
@@ -127,7 +127,7 @@ public class ServiceEnregistrementMonCompte extends ServicePost<AllAccessToPostA
                     String digested = CompteInteractions.hashPwd(newPwd);
                     thisOne.setPassword(digested);
                 }
-                HibernateUtil.update(thisOne);
+                UsersRepository.update(thisOne);
             }
         }
         return errors;

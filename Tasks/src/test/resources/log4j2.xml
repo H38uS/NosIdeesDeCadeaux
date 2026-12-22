@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<Configuration status="WARN" packages="org.apache.logging.log4j.core">
+<Configuration status="WARN">
 
     <Appenders>
         <Console name="Console" target="SYSTEM_OUT">
@@ -8,8 +8,6 @@
     </Appenders>
 
     <Loggers>
-        <logger name="org.hibernate" level="info"/>
-        <logger name="org.hibernate.SQL" level="debug"/>
         <logger name="org" level="warn"/>
         <logger name="com.mosioj.ideescadeaux" level="debug"/>
         <Root>

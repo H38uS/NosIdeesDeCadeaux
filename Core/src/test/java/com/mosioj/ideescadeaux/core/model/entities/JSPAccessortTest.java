@@ -31,7 +31,7 @@ public class JSPAccessortTest extends TemplateTest {
 
     @Test
     public void testJSPOnlyNotificationsMethod() {
-        Notification n = new Notification();
+        Notification n = new Notification(NType.JOIN_GROUP);
         assertEquals("", n.getCreationTime());
     }
 

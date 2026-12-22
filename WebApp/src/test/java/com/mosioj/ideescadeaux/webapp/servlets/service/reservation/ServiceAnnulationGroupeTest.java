@@ -31,7 +31,7 @@ public class ServiceAnnulationGroupeTest extends AbstractTestServletWebApp {
     @Test
     public void testAnnulerAvecUnSeulMembre() throws SQLException {
 
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(friendOfFirefox)
                                                     .withText("toto")
@@ -59,7 +59,7 @@ public class ServiceAnnulationGroupeTest extends AbstractTestServletWebApp {
     @Test
     public void testAnnulerParticipation() throws SQLException {
 
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(friendOfFirefox)
                                                     .withText("toto")
@@ -111,7 +111,7 @@ public class ServiceAnnulationGroupeTest extends AbstractTestServletWebApp {
     @Test
     public void testNoNotificationsAreSentToOurselfWhenWeLeaveTheGroup() throws SQLException {
 
-        Priority p = PrioritiesRepository.getPriority(5).orElseThrow(SQLException::new);
+        Priority p = PrioritiesRepository.getPriority(3).orElseThrow(SQLException::new);
         Idee idee = IdeesRepository.saveTheIdea(Idee.builder()
                                                     .withOwner(friendOfFirefox)
                                                     .withText("toto")
