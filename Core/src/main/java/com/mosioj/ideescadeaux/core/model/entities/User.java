@@ -72,15 +72,10 @@ public class User implements Comparable<User>, Serializable {
         postLoad();
     }
 
-    /**
-     * Ancien @PostLoad
-     */
     private void postLoad() {
         avatar = Optional.ofNullable(avatar).orElse("default.png");
         name = name == null || name.trim().isEmpty() ? email : WordUtils.capitalize(name.trim());
-        if (birthday != null) {
-            nbDaysBeforeBirthday = getNbDayBeforeBirthday(LocalDate.now(), birthday).orElse(Long.MAX_VALUE);
-        }
+        nbDaysBeforeBirthday = getNbDayBeforeBirthday(LocalDate.now(), birthday).orElse(Long.MAX_VALUE);
     }
 
     public boolean isAdmin() {
@@ -237,7 +232,7 @@ public class User implements Comparable<User>, Serializable {
 
     @Override
     public String toString() {
-        return email;
+        return getName() + " (" + email + ")";
     }
 
     @Override
