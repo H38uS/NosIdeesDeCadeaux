@@ -166,6 +166,9 @@
     <profiles>
         <profile>
             <id>DEV</id>
+            <activation>
+                <activeByDefault>true</activeByDefault>
+            </activation>
             <properties>
                 <application.shouldLogStack>true</application.shouldLogStack>
                 <console_log_level>debug</console_log_level>
@@ -174,7 +177,7 @@
             </properties>
             <build>
                 <filters>
-                    <filter>${maven.multiModuleProjectDirectory}/test.properties</filter>
+                    <filter>${maven.multiModuleProjectDirectory}/config/dev.properties</filter>
                 </filters>
             </build>
         </profile>
@@ -189,7 +192,7 @@
             </properties>
             <build>
                 <filters>
-                    <filter>${maven.multiModuleProjectDirectory}/prod.properties</filter>
+                    <filter>${maven.multiModuleProjectDirectory}/config/prod.properties</filter>
                 </filters>
                 <plugins>
                     <plugin>
@@ -203,7 +206,6 @@
             </build>
         </profile>
     </profiles>
-
     <build>
         <resources>
             <resource>
@@ -232,7 +234,6 @@
             </plugins>
         </pluginManagement>
         <plugins>
-            <!-- Tests = toujours dev.properties, même avec -PPROD -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-resources-plugin</artifactId>
@@ -240,12 +241,11 @@
                     <execution>
                         <id>default-testResources</id>
                         <phase>process-test-resources</phase>
-                        <goals>
-                            <goal>testResources</goal>
-                        </goals>
+                        <goals><goal>testResources</goal></goals>
                         <configuration>
+                            <!-- UNIQUE filtre test — ignore DEV/PROD -->
                             <filters>
-                                <filter>${maven.multiModuleProjectDirectory}/test.properties</filter>
+                                <filter>${maven.multiModuleProjectDirectory}/config/test.properties</filter>
                             </filters>
                             <resources>
                                 <resource>
@@ -259,5 +259,4 @@
             </plugin>
         </plugins>
     </build>
-
 </project>

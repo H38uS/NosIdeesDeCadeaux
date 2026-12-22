@@ -7,12 +7,12 @@ release.properties
 *.releaseBackup
 WebApp/WebContent/META-INF/context_local.xml
 dev_context.xml
-dev.properties
-prod.properties
+config/dev.properties
+config/prod.properties
 Core/dev.properties
 Core/prod.properties
 Tasks/dev.properties
 Tasks/prod.properties
 WebApp/dev.properties
 WebApp/prod.properties
-/test.properties
+/config/test.properties

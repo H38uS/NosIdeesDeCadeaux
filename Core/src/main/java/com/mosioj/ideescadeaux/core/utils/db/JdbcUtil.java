@@ -4,7 +4,6 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.datasource.DataSourceUtils;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 
-import javax.naming.Context;
 import javax.naming.InitialContext;
 import javax.sql.DataSource;
 import java.io.InputStream;
@@ -24,20 +23,26 @@ public final class JdbcUtil {
     }
 
     private static DataSource resolveDataSource() {
+        // 1) JNDI (PROD / Tomcat)
         try {
-            Context ctx = new InitialContext();
-            // Adapter le nom JNDI à ton context.xml (souvent jdbc/web-db ou jdbc/idees)
-            DataSource ds = (DataSource) ctx.lookup("java:comp/env/jdbc/web-db");
-            if (ds != null) return ds;
-        } catch (Exception ignored) {}
+            DataSource ds = (DataSource) new InitialContext()
+                    .lookup("java:comp/env/jdbc/web-db");
+            if (ds != null) {
+                return ds;
+            }
+        } catch (Exception ignored) {
+            // pas dans Tomcat → fallback propriétés
+        }
 
+        // 2) Propriétés (tests + run main hors Tomcat)
         Properties props = load();
         String url = first(System.getProperty("db.url"), props.getProperty("db.url"));
         String user = first(System.getProperty("db.username"), props.getProperty("db.username"));
         String pass = first(System.getProperty("db.password"), props.getProperty("db.password"));
+
         if (url == null || url.isBlank()) {
             throw new ExceptionInInitializerError(
-                    "Pas de JNDI jdbc/web-db et pas de db.url (jdbc.properties ou -Ddb.url)");
+                    "Ni JNDI jdbc/web-db ni db.url (jdbc.properties / -Ddb.url)");
         }
         DriverManagerDataSource ds = new DriverManagerDataSource();
         ds.setDriverClassName("com.mysql.cj.jdbc.Driver");
@@ -49,8 +54,12 @@ public final class JdbcUtil {
 
     private static Properties load() {
         Properties p = new Properties();
-        try (InputStream in = JdbcUtil.class.getClassLoader().getResourceAsStream("jdbc.properties")) {
-            if (in != null) p.load(in);
+        // Classpath : en test, test-classes est avant classes → jdbc.properties TEST
+        try (InputStream in = JdbcUtil.class.getClassLoader()
+                .getResourceAsStream("jdbc.properties")) {
+            if (in != null) {
+                p.load(in);
+            }
         } catch (Exception ignored) {}
         return p;
     }
